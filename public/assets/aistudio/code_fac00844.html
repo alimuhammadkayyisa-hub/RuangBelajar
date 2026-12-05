@@ -1,0 +1,709 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cari &amp; Join Sesi — RuangBareng Fasilkom UI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'calendar-available': '#475569',
+        'on-calendar-available': '#FFFFFF',
+        'calendar-empty': '#E2E8F0',
+        'on-calendar-empty': '#606977',
+        'light-primary': '#001F7A',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#DCE4FF',
+        'light-on-primary-container': '#001454',
+        'light-secondary': '#C8001A',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFE0E3',
+        'light-on-secondary-container': '#5C000A',
+        'light-tertiary': '#4B1C00',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFDBCB',
+        'light-on-tertiary-container': '#341100',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8FAFC',
+        'light-on-background': '#1A1B21',
+        'light-surface': '#F8FAFC',
+        'light-surface-dim': '#DAD9E1',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F1F5F9',
+        'light-surface-container': '#E8EDF5',
+        'light-surface-container-high': '#E2E8F0',
+        'light-surface-container-highest': '#CBD5E1',
+        'light-on-surface': '#1A1B21',
+        'light-surface-variant': '#E1E1EF',
+        'light-on-surface-variant': '#444651',
+        'light-outline': '#64748B',
+        'light-outline-variant': '#CBD5E1',
+        'light-inverse-surface': '#2F3036',
+        'light-inverse-on-surface': '#F1F0F7',
+        'light-inverse-primary': '#B6C4FF',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Display"', 'sans-serif'],
+        'headline': ['"Red Hat Display"', 'sans-serif'],
+        'title': ['"Commissioner"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Reddit Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '320ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600;700&amp;family=Red+Hat+Display:wght@600;700&amp;family=Reddit+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <style>
+    @keyframes fadeSlideUp {
+      from { transform: translateY(14px) scale(0.985); }
+      to { transform: translateY(0) scale(1); }
+    }
+    .anim-enter { animation: fadeSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .anim-delay-1 { animation-delay: 0.07s; }
+    .anim-delay-2 { animation-delay: 0.14s; }
+    article, .anim-card { transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease; }
+    article:hover, .anim-card:hover { transform: translateY(-4px); box-shadow: 0 12px 28px -8px rgba(0, 31, 122, 0.14); }
+    button, a { transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease; }
+    button:active, a:active { transform: scale(0.97); }
+    @media (prefers-reduced-motion: reduce) {
+      .anim-enter { animation: none !important; }
+      article:hover, .anim-card:hover { transform: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <!-- Dual-tone Makara Fasilkom Top Bar -->
+  <div class="h-1.5 w-full flex" aria-hidden="true">
+    <div class="w-1/2 bg-light-primary"></div>
+    <div class="w-1/2 bg-light-secondary"></div>
+  </div>
+
+  <div class="min-h-[1024px] flex flex-col lg:flex-row" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Desktop Sidebar -->
+    <aside class="hidden lg:flex lg:flex-col lg:justify-between lg:w-64 lg:shrink-0 min-h-[1024px] bg-light-surface-container-lowest border-r border-light-outline-variant p-6" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-8">
+        <a href="../dashboard/HalamanDashboard.html" class="flex items-center gap-3 group">
+          <div class="w-10 h-10 rounded-md bg-light-surface-container-low border border-light-outline-variant p-1.5 flex items-center justify-center shrink-0 transition duration-state-change ease-state-change group-hover:scale-105">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBwTP-VaT5SIBhZDVaEiYgD1cvUM_B26cGMNjsI-JU1agVc3k-3FyqadBG1ALADZx_4WJ2zTaqkk57G7q9lSak_dzB0oUtaLih9m7fey4oXj372xSaSshus1rJVsjXRvd3-jNz3Z9ET8MMzepE5OZIAXLdxVtubJe2EDdcMUI5Wq7BOt3qCxHPrwc6eEovKtGA-FUF798Gs3x-DJF3tJdBUr-0HHjsccjHiPO04CNlrkiUc-E3mWgJjtsk8" alt="Logo Makara Fasilkom UI" class="w-full h-full object-contain">
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">RuangBareng</span>
+            <span class="font-label text-label-md text-light-secondary" data-design-text-token="label-md">Fasilkom UI</span>
+          </div>
+        </a>
+
+        <div class="bg-light-surface-container-low rounded-md p-1.5 flex items-center gap-1" role="group" aria-label="Pilih mode belajar">
+          <button type="button" class="flex-1 py-2 px-3 rounded-sm font-label text-label-md bg-light-secondary text-light-on-secondary">Offline</button>
+          <button type="button" class="flex-1 py-2 px-3 rounded-sm font-label text-label-md text-light-on-surface-variant hover:text-light-on-surface">Online</button>
+        </div>
+
+        <nav class="flex flex-col gap-1.5" aria-label="Navigasi utama">
+          <a href="../dashboard/HalamanDashboard.html" class="flex items-center gap-3 px-3.5 py-2.5 min-h-[44px] rounded-md text-light-on-surface-variant hover:bg-light-surface-container-low font-label text-label-lg transition duration-state-change ease-state-change">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline>
+            </svg>
+            <span data-design-text-token="label-lg">Dashboard</span>
+          </a>
+          <a href="../buat-sesi/HalamanBuatSesi.html" class="flex items-center gap-3 px-3.5 py-2.5 min-h-[44px] rounded-md text-light-on-surface-variant hover:bg-light-surface-container-low font-label text-label-lg transition duration-state-change ease-state-change">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle><path d="M8 12h8"></path><path d="M12 8v8"></path>
+            </svg>
+            <span data-design-text-token="label-lg">Buat Sesi</span>
+          </a>
+          <a href="HalamanJoinSesi.html" aria-current="page" class="flex items-center gap-3 px-3.5 py-2.5 min-h-[44px] rounded-md bg-light-primary-container text-light-on-primary-container font-label text-label-lg">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path>
+            </svg>
+            <span data-design-text-token="label-lg">Cari Sesi</span>
+          </a>
+          <a href="../sesi-saya/HalamanSesiSaya.html" class="flex items-center justify-between gap-3 px-3.5 py-2.5 min-h-[44px] rounded-md text-light-on-surface-variant hover:bg-light-surface-container-low font-label text-label-lg transition duration-state-change ease-state-change">
+            <span class="flex items-center gap-3">
+              <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="18" height="18" x="3" y="4" rx="2" ry="2"></rect><line x1="16" x2="16" y1="2" y2="6"></line><line x1="8" x2="8" y1="2" y2="6"></line><line x1="3" x2="21" y1="10" y2="10"></line>
+              </svg>
+              <span data-design-text-token="label-lg">Sesi Saya</span>
+            </span>
+            <span class="inline-flex items-center justify-center min-w-6 h-6 px-1.5 rounded-full bg-light-secondary text-light-on-secondary font-label text-label-md tabular-nums">3</span>
+          </a>
+          <a href="../profil/HalamanProfil.html" class="flex items-center gap-3 px-3.5 py-2.5 min-h-[44px] rounded-md text-light-on-surface-variant hover:bg-light-surface-container-low font-label text-label-lg transition duration-state-change ease-state-change">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            <span data-design-text-token="label-lg">Profil</span>
+          </a>
+        </nav>
+      </div>
+
+      <a href="../profil/HalamanProfil.html" class="flex items-center gap-3 p-3 rounded-lg bg-light-surface-container-low hover:bg-light-surface-container transition duration-state-change ease-state-change">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrCtFabv-f2nDRjDHFzkf6gZ5jUaEW1mTWxW2-32HFLQGjV1BIuEwpeWOnCot50JO7omOtxJfQVEH58bwvcAbkMK4wYGswzMIiS4G3liToHRHWot4w6ysqNS7iiN6Bl5IZYdi2aSH9aPQzBMXu6c-lt-7OSlcFe8xu7sY9IN83o9JgdWwYKjqUtJyeH_JImf-KAzmMTU9ESG2WdveR4-kaPJqKsVlbzF_BRDOfro9BCSFAVF4DItXpoplw" alt="Foto profil Raka Pratama" class="w-10 h-10 rounded-full object-cover shrink-0">
+        <div class="min-w-0 flex flex-col">
+          <span class="font-label text-label-lg text-light-on-surface truncate" data-design-text-token="label-lg">Raka Pratama</span>
+          <span class="font-body text-body-md text-light-on-surface-variant truncate" data-design-text-token="body-md">raka.pratama@ui.ac.id</span>
+        </div>
+      </a>
+    </aside>
+
+    <!-- Mobile Header -->
+    <header class="lg:hidden sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant px-4 py-3 flex items-center justify-between gap-3">
+      <a href="../dashboard/HalamanDashboard.html" class="flex items-center gap-2.5">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrBwTP-VaT5SIBhZDVaEiYgD1cvUM_B26cGMNjsI-JU1agVc3k-3FyqadBG1ALADZx_4WJ2zTaqkk57G7q9lSak_dzB0oUtaLih9m7fey4oXj372xSaSshus1rJVsjXRvd3-jNz3Z9ET8MMzepE5OZIAXLdxVtubJe2EDdcMUI5Wq7BOt3qCxHPrwc6eEovKtGA-FUF798Gs3x-DJF3tJdBUr-0HHjsccjHiPO04CNlrkiUc-E3mWgJjtsk8" alt="Logo Makara Fasilkom UI" class="w-8 h-8 object-contain">
+        <span class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">RuangBareng</span>
+      </a>
+      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-md">
+        Cari Sesi
+      </span>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 min-w-0 px-4 py-6 sm:px-8 lg:px-10 lg:py-8 pb-24 lg:pb-12">
+      <div class="max-w-6xl mx-auto flex flex-col gap-6">
+        <!-- Header & Course Search -->
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 anim-enter">
+          <div class="flex flex-col gap-1">
+            <h1 class="font-display text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">
+              Cari &amp; Join Sesi Belajar
+            </h1>
+            <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+              Pilih tanggal pada kalender atau cari berdasarkan nama mata kuliah.
+            </p>
+          </div>
+
+          <!-- 1. Pencarian Mata Kuliah -->
+          <div class="w-full md:w-80">
+            <label for="course-search" class="sr-only">Cari mata kuliah</label>
+            <div class="relative flex items-center">
+              <svg class="w-5 h-5 absolute left-3.5 text-light-primary pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path>
+              </svg>
+              <input id="course-search" type="search" oninput="renderSessions()" placeholder="Cari mata kuliah (mis. SDA, OS)..." class="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-body-md placeholder:text-light-outline focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+            </div>
+          </div>
+        </div>
+
+        <!-- Status Keramaian Spot Kampus Fasilkom -->
+        <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-4 sm:p-5 flex flex-col gap-3 anim-enter" aria-label="Status spot belajar Fasilkom UI">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-label text-label-lg text-light-on-surface">Status Spot Kampus Fasilkom (Live)</span>
+            <span class="font-label text-label-md text-light-primary">Update otomatis dari sesi aktif</span>
+          </div>
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="p-3 rounded-md bg-light-surface-container-low flex flex-col gap-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-label text-label-md text-light-on-surface">Gedbar Lt. 2</span>
+                <span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md">Lega</span>
+              </div>
+              <span class="font-body text-body-md text-light-on-surface-variant">Colokan &amp; AC</span>
+            </div>
+            <div class="p-3 rounded-md bg-light-surface-container-low flex flex-col gap-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-label text-label-md text-light-on-surface">Gedbarbar</span>
+                <span class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-md">Ramai</span>
+              </div>
+              <span class="font-body text-body-md text-light-on-surface-variant">Meja diskusi</span>
+            </div>
+            <div class="p-3 rounded-md bg-light-surface-container-low flex flex-col gap-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-label text-label-md text-light-on-surface">Perpus Gedlam</span>
+                <span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md">Tenang</span>
+              </div>
+              <span class="font-body text-body-md text-light-on-surface-variant">Silent zone</span>
+            </div>
+            <div class="p-3 rounded-md bg-light-surface-container-low flex flex-col gap-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-label text-label-md text-light-on-surface">Kantin Fasilkom</span>
+                <span class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-md">Ramai</span>
+              </div>
+              <span class="font-body text-body-md text-light-on-surface-variant">Santai &amp; diskusi</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Two-Column Layout: Monthly Calendar + Session List -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- 2. Kalender Bulanan -->
+          <section class="lg:col-span-5 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-5 sm:p-6 flex flex-col gap-5 anim-enter anim-delay-1" aria-label="Kalender bulanan sesi belajar">
+            <div class="flex items-center justify-between gap-2">
+              <h2 id="calendar-month-label" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Desember 2026</h2>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="changeMonth(-1)" aria-label="Bulan sebelumnya" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-primary hover:bg-light-primary-container transition duration-state-change ease-state-change">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m15 18-6-6 6-6"></path>
+                  </svg>
+                </button>
+                <button type="button" onclick="changeMonth(1)" aria-label="Bulan berikutnya" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-primary hover:bg-light-primary-container transition duration-state-change ease-state-change">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m9 18 6-6-6-6"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Weekday Headers -->
+            <div class="grid grid-cols-7 gap-1.5 text-center">
+              <span class="font-label text-label-md text-light-secondary py-1">Min</span>
+              <span class="font-label text-label-md text-light-on-surface-variant py-1">Sen</span>
+              <span class="font-label text-label-md text-light-on-surface-variant py-1">Sel</span>
+              <span class="font-label text-label-md text-light-on-surface-variant py-1">Rab</span>
+              <span class="font-label text-label-md text-light-on-surface-variant py-1">Kam</span>
+              <span class="font-label text-label-md text-light-on-surface-variant py-1">Jum</span>
+              <span class="font-label text-label-md text-light-primary py-1">Sab</span>
+            </div>
+
+            <!-- Calendar Dates Grid -->
+            <div id="calendar-grid" class="grid grid-cols-7 gap-1.5"></div>
+
+            <!-- Calendar Legend -->
+            <div class="pt-3 border-t border-light-outline-variant flex flex-wrap items-center gap-x-4 gap-y-2">
+              <span class="inline-flex items-center gap-1.5 font-label text-label-md text-light-on-surface-variant">
+                <span class="w-3 h-3 rounded-sm bg-light-primary"></span>
+                <span>Dipilih</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5 font-label text-label-md text-light-on-surface-variant">
+                <span class="w-3 h-3 rounded-sm bg-calendar-available"></span>
+                <span>Ada sesi</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5 font-label text-label-md text-light-on-surface-variant">
+                <span class="w-3 h-3 rounded-sm bg-calendar-empty"></span>
+                <span>Tidak ada sesi</span>
+              </span>
+            </div>
+          </section>
+
+          <!-- 3. Daftar Sesi -->
+          <section class="lg:col-span-7 flex flex-col gap-4 anim-enter anim-delay-2" aria-label="Daftar sesi tersedia">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="selected-date-heading" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">
+                Sesi pada 8 Desember 2026
+              </h2>
+              <span id="session-count-badge" class="px-3 py-1 rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-md">3 sesi tersedia</span>
+            </div>
+
+            <!-- Filter Cepat Mode & Ketersediaan -->
+            <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter sesi belajar">
+              <button type="button" id="filter-mode-all" onclick="setModeFilter(&#39;all&#39;)" class="px-3.5 py-2 min-h-[40px] rounded-full bg-light-primary text-light-on-primary font-label text-label-md transition duration-state-change ease-state-change">
+                Semua Mode
+              </button>
+              <button type="button" id="filter-mode-offline" onclick="setModeFilter(&#39;offline&#39;)" class="px-3.5 py-2 min-h-[40px] rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-variant hover:border-light-primary font-label text-label-md transition duration-state-change ease-state-change">
+                Offline
+              </button>
+              <button type="button" id="filter-mode-online" onclick="setModeFilter(&#39;online&#39;)" class="px-3.5 py-2 min-h-[40px] rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-variant hover:border-light-primary font-label text-label-md transition duration-state-change ease-state-change">
+                Online
+              </button>
+              <button type="button" id="filter-available-only" onclick="toggleAvailableOnly()" aria-pressed="false" class="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-variant hover:border-light-secondary font-label text-label-md transition duration-state-change ease-state-change">
+                <svg class="w-4 h-4 text-light-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>
+                </svg>
+                <span>Hanya yang Tersedia</span>
+              </button>
+            </div>
+
+            <div id="session-list" class="flex flex-col gap-4"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-light-surface-container-lowest border-t border-light-outline-variant px-2 py-1.5 grid grid-cols-5 gap-1" aria-label="Navigasi mobile">
+      <a href="../dashboard/HalamanDashboard.html" class="flex flex-col items-center justify-center gap-0.5 py-1.5 min-h-[44px] rounded-md text-light-on-surface-variant font-label text-label-md">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline>
+        </svg>
+        <span>Beranda</span>
+      </a>
+      <a href="../buat-sesi/HalamanBuatSesi.html" class="flex flex-col items-center justify-center gap-0.5 py-1.5 min-h-[44px] rounded-md text-light-on-surface-variant font-label text-label-md">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"></circle><path d="M8 12h8"></path><path d="M12 8v8"></path>
+        </svg>
+        <span>Buat</span>
+      </a>
+      <a href="HalamanJoinSesi.html" aria-current="page" class="flex flex-col items-center justify-center gap-0.5 py-1.5 min-h-[44px] rounded-md text-light-primary font-label text-label-md">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path>
+        </svg>
+        <span>Cari</span>
+      </a>
+      <a href="../sesi-saya/HalamanSesiSaya.html" class="flex flex-col items-center justify-center gap-0.5 py-1.5 min-h-[44px] rounded-md text-light-on-surface-variant font-label text-label-md">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect width="18" height="18" x="3" y="4" rx="2" ry="2"></rect><line x1="16" x2="16" y1="2" y2="6"></line><line x1="8" x2="8" y1="2" y2="6"></line><line x1="3" x2="21" y1="10" y2="10"></line>
+        </svg>
+        <span>Sesi Saya</span>
+      </a>
+      <a href="../profil/HalamanProfil.html" class="flex flex-col items-center justify-center gap-0.5 py-1.5 min-h-[44px] rounded-md text-light-on-surface-variant font-label text-label-md">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle>
+        </svg>
+        <span>Profil</span>
+      </a>
+    </nav>
+  </div>
+
+  <script>
+    const svgIcons = {
+      clock: '<svg class="w-4 h-4 text-light-primary shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+      video: '<svg class="w-4 h-4 text-light-primary shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>',
+      pin: '<svg class="w-4 h-4 text-light-secondary shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>',
+      forum: '<svg class="w-4 h-4 text-light-primary shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+      mute: '<svg class="w-4 h-4 text-light-secondary shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></svg>',
+      music: '<svg class="w-4 h-4 text-light-primary shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>'
+    };
+
+    const sessionsByDate = {
+      '2026-12-08': [
+        {
+          id: 1,
+          kode: 'CSGE602040',
+          tag: 'Persiapan Quiz',
+          matkul: 'Struktur Data & Algoritma',
+          jam: '14:00 WIB',
+          durasi: '90 menit',
+          deskripsi: 'Latihan soal AVL Tree, Heap, dan Graph Traversal untuk persiapan kuis.',
+          vibes: 'Diskusi, boleh tanya dan ngobrol',
+          vibesKey: 'forum',
+          lokasi: 'Gedung Baru (Gedbar) Lt. 2',
+          isOnline: false,
+          peserta: 2,
+          kapasitas: 6
+        },
+        {
+          id: 2,
+          kode: 'CSCM603125',
+          tag: 'Praktikum',
+          matkul: 'Sistem Operasi',
+          jam: '16:30 WIB',
+          durasi: '120 menit',
+          deskripsi: 'Review sinkronisasi proses, Deadlock, dan latihan shell scripting.',
+          vibes: 'Tenang, semua di-mute',
+          vibesKey: 'mute',
+          lokasi: 'meet.google.com/fasilkom-os',
+          isOnline: true,
+          peserta: 4,
+          kapasitas: 5
+        },
+        {
+          id: 3,
+          kode: 'CSGE601021',
+          tag: 'TP 3',
+          matkul: 'Dasar-Dasar Pemrograman 2',
+          jam: '19:30 WIB',
+          durasi: '60 menit',
+          deskripsi: 'Bahas OOP Java, Inheritance, dan Polymorphism untuk TP 3.',
+          vibes: 'Pakai lagu',
+          vibesKey: 'music',
+          lokasi: 'Gedung Baru Baru (Gedbarbar) Ruang Diskusi',
+          isOnline: false,
+          peserta: 5,
+          kapasitas: 5
+        }
+      ],
+      '2026-12-10': [
+        {
+          id: 4,
+          kode: 'CSCM602223',
+          tag: 'Review Materi',
+          matkul: 'Jaringan Komputer',
+          jam: '13:00 WIB',
+          durasi: '90 menit',
+          deskripsi: 'Simulasi subnetting IPv4/IPv6 dan routing protocol OSPF.',
+          vibes: 'Diskusi, boleh tanya dan ngobrol',
+          vibesKey: 'forum',
+          lokasi: 'Gedung Lama (Gedlam) Perpustakaan',
+          isOnline: false,
+          peserta: 1,
+          kapasitas: 5
+        }
+      ],
+      '2026-12-14': [
+        {
+          id: 5,
+          kode: 'CSGE602022',
+          tag: 'UTS/UAS',
+          matkul: 'Rekayasa Perangkat Lunak',
+          jam: '15:00 WIB',
+          durasi: '90 menit',
+          deskripsi: 'Review Class Diagram, Sequence Diagram, dan Design Patterns.',
+          vibes: 'Pakai lagu',
+          vibesKey: 'music',
+          lokasi: 'zoom.us/j/rpl-fasilkom',
+          isOnline: true,
+          peserta: 3,
+          kapasitas: 5
+        }
+      ]
+    };
+
+    let currentMonth = 11;
+    let currentYear = 2026;
+    let selectedDate = '2026-12-08';
+    let modeFilter = 'all';
+    let availableOnly = false;
+
+    const monthNames = [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+    ];
+
+    function setModeFilter(mode) {
+      modeFilter = mode;
+      ['all', 'offline', 'online'].forEach((m) => {
+        const btn = document.getElementById(`filter-mode-${m}`);
+        if (!btn) return;
+        if (m === mode) {
+          btn.className = 'px-3.5 py-2 min-h-[40px] rounded-full bg-light-primary text-light-on-primary font-label text-label-md transition duration-state-change ease-state-change';
+        } else {
+          btn.className = 'px-3.5 py-2 min-h-[40px] rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-variant hover:border-light-primary font-label text-label-md transition duration-state-change ease-state-change';
+        }
+      });
+      renderSessions();
+    }
+
+    function toggleAvailableOnly() {
+      availableOnly = !availableOnly;
+      const btn = document.getElementById('filter-available-only');
+      if (btn) {
+        btn.setAttribute('aria-pressed', String(availableOnly));
+        btn.className = availableOnly
+          ? 'inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-full bg-light-secondary-container border border-light-secondary text-light-on-secondary-container font-label text-label-md transition duration-state-change ease-state-change'
+          : 'inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-variant hover:border-light-secondary font-label text-label-md transition duration-state-change ease-state-change';
+      }
+      renderSessions();
+    }
+
+    function changeMonth(delta) {
+      currentMonth += delta;
+      if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+      if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+      renderCalendar();
+    }
+
+    function selectDate(dateStr) {
+      selectedDate = dateStr;
+      renderCalendar();
+      renderSessions();
+    }
+
+    function renderCalendar() {
+      document.getElementById('calendar-month-label').textContent = `${monthNames[currentMonth]} ${currentYear}`;
+      const grid = document.getElementById('calendar-grid');
+      grid.innerHTML = '';
+
+      const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+      const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+      for (let i = 0; i < firstDay; i++) {
+        grid.appendChild(document.createElement('div'));
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const mm = String(currentMonth + 1).padStart(2, '0');
+        const dd = String(d).padStart(2, '0');
+        const dateStr = `${currentYear}-${mm}-${dd}`;
+        const hasSessions = Boolean(sessionsByDate[dateStr] && sessionsByDate[dateStr].length > 0);
+        const isSelected = dateStr === selectedDate;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = d;
+        btn.className = 'h-10 w-full rounded-md font-label text-label-md tabular-nums flex items-center justify-center transition duration-state-change ease-state-change ';
+
+        if (isSelected) {
+          btn.className += 'bg-light-primary text-light-on-primary ring-2 ring-light-primary ring-offset-2';
+        } else if (hasSessions) {
+          btn.className += 'bg-calendar-available text-on-calendar-available hover:scale-105 cursor-pointer';
+          btn.onclick = () => selectDate(dateStr);
+        } else {
+          btn.className += 'bg-calendar-empty text-on-calendar-empty cursor-not-allowed';
+          btn.disabled = true;
+        }
+        grid.appendChild(btn);
+      }
+    }
+
+    function getCapacityBadge(peserta, kapasitas) {
+      const remaining = kapasitas - peserta;
+      if (remaining <= 0) {
+        return {
+          cls: 'bg-light-error-container text-light-on-error-container',
+          dot: 'bg-light-error',
+          label: `${peserta}/${kapasitas} • Penuh`,
+          isFull: true
+        };
+      }
+      if (remaining <= 2) {
+        return {
+          cls: 'bg-warning-container text-on-warning-container',
+          dot: 'bg-warning',
+          label: `${peserta}/${kapasitas} • Sisa ${remaining} slot`,
+          isFull: false
+        };
+      }
+      return {
+        cls: 'bg-success-container text-on-success-container',
+        dot: 'bg-success',
+        label: `${peserta}/${kapasitas} • Tersedia ${remaining} slot`,
+        isFull: false
+      };
+    }
+
+    function renderSessions() {
+      const query = document.getElementById('course-search').value.trim().toLowerCase();
+      const list = document.getElementById('session-list');
+      const heading = document.getElementById('selected-date-heading');
+      const countBadge = document.getElementById('session-count-badge');
+
+      const parts = selectedDate.split('-');
+      heading.textContent = `Sesi pada ${parseInt(parts[2], 10)} ${monthNames[parseInt(parts[1], 10) - 1]} ${parts[0]}`;
+
+      const raw = query
+        ? Object.values(sessionsByDate).flat()
+        : (sessionsByDate[selectedDate] || []);
+
+      const filtered = raw.filter((s) => {
+        const matchesQuery = !query || s.matkul.toLowerCase().includes(query) || s.kode.toLowerCase().includes(query) || s.tag.toLowerCase().includes(query);
+        const matchesMode = modeFilter === 'all' || (modeFilter === 'online' ? s.isOnline : !s.isOnline);
+        const matchesAvail = !availableOnly || (s.kapasitas - s.peserta > 0);
+        return matchesQuery && matchesMode && matchesAvail;
+      });
+
+      countBadge.textContent = `${filtered.length} sesi ditemukan`;
+      list.innerHTML = '';
+
+      if (filtered.length === 0) {
+        list.innerHTML = `
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-8 text-center flex flex-col items-center gap-2">
+            <p class="font-title text-title-md text-light-on-surface">Belum ada sesi yang cocok</p>
+            <p class="font-body text-body-md text-light-on-surface-variant">Coba pilih tanggal lain, ubah filter mode, atau ubah kata kunci mata kuliah.</p>
+          </div>
+        `;
+        return;
+      }
+
+      filtered.forEach((s) => {
+        const cap = getCapacityBadge(s.peserta, s.kapasitas);
+        const card = document.createElement('article');
+        card.className = 'bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-5 sm:p-6 flex flex-col gap-4 hover:-translate-y-0.5 hover:border-light-primary/40 transition duration-state-change ease-state-change';
+        card.innerHTML = `
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="flex flex-col gap-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-mono text-mono-md ${s.isOnline ? 'text-light-primary' : 'text-light-secondary'}">${s.kode}</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-label-md">${s.tag}</span>
+              </div>
+              <h3 class="font-title text-title-lg text-light-on-surface">${s.matkul}</h3>
+            </div>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full ${cap.cls} font-label text-label-md tabular-nums">
+              <span class="w-2 h-2 rounded-full ${cap.dot}" aria-hidden="true"></span>
+              <span>${cap.label}</span>
+            </span>
+          </div>
+          <p class="font-body text-body-md text-light-on-surface-variant">${s.deskripsi}</p>
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-light-on-surface-variant font-body text-body-md">
+            <span class="inline-flex items-center gap-1.5">
+              ${svgIcons.clock}
+              <span class="tabular-nums">${s.jam} (${s.durasi})</span>
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              ${s.isOnline ? svgIcons.video : svgIcons.pin}
+              <span>${s.lokasi}</span>
+            </span>
+          </div>
+          <div class="pt-3 border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-3">
+            <span class="inline-flex items-center gap-1.5 font-label text-label-md text-light-on-surface-variant">
+              ${svgIcons[s.vibesKey]}
+              <span>${s.vibes}</span>
+            </span>
+            <div class="flex items-center gap-2">
+              <a
+                href="../detail-sesi/HalamanDetailSesi.html"
+                class="inline-flex items-center justify-center px-4 py-2 min-h-[44px] rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-primary font-label text-label-lg hover:bg-light-primary-container transition duration-state-change ease-state-change"
+              >
+                Detail
+              </a>
+              <button
+                type="button"
+                ${cap.isFull ? 'disabled' : ''}
+                class="inline-flex items-center justify-center px-5 py-2 min-h-[44px] rounded-md font-label text-label-lg transition duration-state-change ease-state-change ${
+                  cap.isFull
+                    ? 'bg-calendar-empty text-on-calendar-empty cursor-not-allowed'
+                    : 'bg-light-primary text-light-on-primary hover:opacity-95 active:scale-[0.98]'
+                }"
+              >
+                ${cap.isFull ? 'Sesi Penuh' : 'Join'}
+              </button>
+            </div>
+          </div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    renderCalendar();
+    renderSessions();
+  </script>
+
+
+</body></html>

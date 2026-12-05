@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+@theme {
+  --color-light-primary: #001F7A;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-primary-container: #DCE4FF;
+  --color-light-on-primary-container: #001454;
+
+  --color-light-secondary: #C8001A;
+  --color-light-on-secondary: #FFFFFF;
+  --color-light-secondary-container: #FFE0E3;
+  --color-light-on-secondary-container: #5C000A;
+
+  --color-light-surface: #F8FAFC;
+  --color-light-surface-lowest: #FFFFFF;
+  --color-light-surface-low: #F1F5F9;
+  --color-light-surface-container: #E8EDF5;
+  --color-light-surface-high: #E2E8F0;
+  --color-light-surface-highest: #CBD5E1;
+
+  --color-light-on-surface: #0F172A;
+  --color-light-on-surface-variant: #475569;
+  --color-light-outline: #64748B;
+  --color-light-outline-variant: #CBD5E1;
+
+  --color-semantic-success: #15803D;
+  --color-semantic-success-container: #DCFCE7;
+  --color-semantic-on-success-container: #14532D;
+
+  --color-semantic-warning: #B45309;
+  --color-semantic-warning-container: #FEF3C7;
+  --color-semantic-on-warning-container: #78350F;
+
+  --font-display: 'Red Hat Display', sans-serif;
+  --font-headline: 'Red Hat Display', sans-serif;
+  --font-title: 'Commissioner', sans-serif;
+  --font-body: 'Commissioner', sans-serif;
+  --font-label: 'Commissioner', sans-serif;
+  --font-mono: 'Reddit Mono', monospace;
+}
+
+@keyframes fadeSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulseRing {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.45);
+  }
+  70% {
+    transform: scale(1);
+    box-shadow: 0 0 0 8px rgba(21, 128, 61, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(21, 128, 61, 0);
+  }
+}
+
+.animate-entrance {
+  animation: fadeSlideUp 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.delay-1 {
+  animation-delay: 60ms;
+}
+
+.delay-2 {
+  animation-delay: 120ms;
+}
+
+.delay-3 {
+  animation-delay: 180ms;
+}
+
+.card-interactive {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.2s ease;
+}
+
+.card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px -10px rgba(0, 31, 122, 0.12);
+}
+
+.live-dot {
+  animation: pulseRing 2s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

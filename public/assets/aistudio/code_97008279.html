@@ -1,0 +1,557 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Buat Sesi — RuangBareng Fasilkom UI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'calendar-available': '#475569',
+        'on-calendar-available': '#FFFFFF',
+        'calendar-empty': '#E2E8F0',
+        'on-calendar-empty': '#606977',
+        'light-primary': '#001F7A',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#DCE4FF',
+        'light-on-primary-container': '#001454',
+        'light-secondary': '#C8001A',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFE0E3',
+        'light-on-secondary-container': '#5C000A',
+        'light-tertiary': '#4B1C00',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFDBCB',
+        'light-on-tertiary-container': '#341100',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8FAFC',
+        'light-on-background': '#1A1B21',
+        'light-surface': '#F8FAFC',
+        'light-surface-dim': '#DAD9E1',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F1F5F9',
+        'light-surface-container': '#E8EDF5',
+        'light-surface-container-high': '#E2E8F0',
+        'light-surface-container-highest': '#CBD5E1',
+        'light-on-surface': '#1A1B21',
+        'light-surface-variant': '#E1E1EF',
+        'light-on-surface-variant': '#444651',
+        'light-outline': '#64748B',
+        'light-outline-variant': '#CBD5E1',
+        'light-inverse-surface': '#2F3036',
+        'light-inverse-on-surface': '#F1F0F7',
+        'light-inverse-primary': '#B6C4FF',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Display"', 'sans-serif'],
+        'headline': ['"Red Hat Display"', 'sans-serif'],
+        'title': ['"Commissioner"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Reddit Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '320ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600;700&amp;family=Red+Hat+Display:wght@600;700&amp;family=Reddit+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <style>
+    @keyframes fadeSlideUp {
+      from { transform: translateY(14px) scale(0.985); }
+      to { transform: translateY(0) scale(1); }
+    }
+    .anim-enter { animation: fadeSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .anim-delay-1 { animation-delay: 0.08s; }
+    .vibe-card { transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.2s ease; }
+    .vibe-card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px -8px rgba(0, 31, 122, 0.12); }
+    button, a { transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease; }
+    button:active, a:active { transform: scale(0.97); }
+    @media (prefers-reduced-motion: reduce) {
+      .anim-enter { animation: none !important; }
+      .vibe-card:hover { transform: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <!-- Dual-tone Makara Fasilkom Top Bar -->
+  <div class="h-1.5 w-full flex" aria-hidden="true">
+    <div class="w-1/2 bg-light-primary"></div>
+    <div class="w-1/2 bg-light-secondary"></div>
+  </div>
+
+  <div class="min-h-[1024px] flex flex-col lg:flex-row" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Desktop Sidebar -->
+    <aside class="hidden lg:flex lg:flex-col lg:justify-between lg:w-64 lg:shrink-0 min-h-[1024px] bg-light-surface-container-lowest border-r border-light-outline-variant p-6" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-8">
+        <a href="../dashboard/HalamanDashboard.html" class="flex items-center gap-3 group">
+          <div class="w-10 h-10 rounded-md bg-light-surface-container-low border border-light-outline-variant p-1.5 flex items-center justify-center shrink-0 transition duration-state-change ease-state-change group-hover:scale-105">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBwTP-VaT5SIBhZDVaEiYgD1cvUM_B26cGMNjsI-JU1agVc3k-3FyqadBG1ALADZx_4WJ2zTaqkk57G7q9lSak_dzB0oUtaLih9m7fey4oXj372xSaSshus1rJVsjXRvd3-jNz3Z9ET8MMzepE5OZIAXLdxVtubJe2EDdcMUI5Wq7BOt3qCxHPrwc6eEovKtGA-FUF798Gs3x-DJF3tJdBUr-0HHjsccjHiPO04CNlrkiUc-E3mWgJjtsk8" alt="Logo Makara Fasilkom UI" class="w-full h-full object-contain">
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">RuangBareng</span>
+            <span class="font-label text-label-md text-light-secondary" data-design-text-token="label-md">Fasilkom UI</span>
+          </div>
+        </a>
+
+        <div class="bg-light-surface-container-low rounded-md p-1.5 flex items-center gap-1" role="group" aria-label="Pilih mode belajar">
+          <button type="button" onclick="switchSessionMode(&#39;offline&#39;)" id="sidebar-mode-offline" class="flex-1 py-2 px-3 rounded-sm font-label text-label-md bg-light-secondary text-light-on-secondary transition duration-state-change ease-state-change">
+            Offline
+          </button>
+          <button type="button" onclick="switchSessionMode(&#39;online&#39;)" id="sidebar-mode-online" class="flex-1 py-2 px-3 rounded-sm font-label text-label-md text-light-on-surface-variant hover:text-light-on-surface transition duration-state-change ease-state-change">
+            Online
+          </button>
+        </div>
+
+        <nav class="flex flex-col gap-1.5" aria-label="Navigasi utama">
+          <a href="../dashboard/HalamanDashboard.html" class="flex items-center gap-3 px-3.5 py-2.5 min-h-[44px] rounded-md text-light-on-surface-variant hover:bg-light-surface-container-low font-label text-label-lg transition duration-state-change ease-state-change">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline>
+            </svg>
+            <span data-design-text-token="label-lg">Dashboard</span>
+          </a>
+          <a href="HalamanBuatSesi.html" aria-current="page" class="flex items-center gap-3 px-3.5 py-2.5 min-h-[44px] rounded-md bg-light-primary-container text-light-on-primary-container font-label text-label-lg">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle><path d="M8 12h8"></path><path d="M12 8v8"></path>
+            </svg>
+            <span data-design-text-token="label-lg">Buat Sesi</span>
+          </a>
+          <a href="../join-sesi/HalamanJoinSesi.html" class="flex items-center gap-3 px-3.5 py-2.5 min-h-[44px] rounded-md text-light-on-surface-variant hover:bg-light-surface-container-low font-label text-label-lg transition duration-state-change ease-state-change">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path>
+            </svg>
+            <span data-design-text-token="label-lg">Cari Sesi</span>
+          </a>
+          <a href="../sesi-saya/HalamanSesiSaya.html" class="flex items-center justify-between gap-3 px-3.5 py-2.5 min-h-[44px] rounded-md text-light-on-surface-variant hover:bg-light-surface-container-low font-label text-label-lg transition duration-state-change ease-state-change">
+            <span class="flex items-center gap-3">
+              <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="18" height="18" x="3" y="4" rx="2" ry="2"></rect><line x1="16" x2="16" y1="2" y2="6"></line><line x1="8" x2="8" y1="2" y2="6"></line><line x1="3" x2="21" y1="10" y2="10"></line>
+              </svg>
+              <span data-design-text-token="label-lg">Sesi Saya</span>
+            </span>
+            <span class="inline-flex items-center justify-center min-w-6 h-6 px-1.5 rounded-full bg-light-secondary text-light-on-secondary font-label text-label-md tabular-nums">3</span>
+          </a>
+          <a href="../profil/HalamanProfil.html" class="flex items-center gap-3 px-3.5 py-2.5 min-h-[44px] rounded-md text-light-on-surface-variant hover:bg-light-surface-container-low font-label text-label-lg transition duration-state-change ease-state-change">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            <span data-design-text-token="label-lg">Profil</span>
+          </a>
+        </nav>
+      </div>
+
+      <a href="../profil/HalamanProfil.html" class="flex items-center gap-3 p-3 rounded-lg bg-light-surface-container-low hover:bg-light-surface-container transition duration-state-change ease-state-change">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrCtFabv-f2nDRjDHFzkf6gZ5jUaEW1mTWxW2-32HFLQGjV1BIuEwpeWOnCot50JO7omOtxJfQVEH58bwvcAbkMK4wYGswzMIiS4G3liToHRHWot4w6ysqNS7iiN6Bl5IZYdi2aSH9aPQzBMXu6c-lt-7OSlcFe8xu7sY9IN83o9JgdWwYKjqUtJyeH_JImf-KAzmMTU9ESG2WdveR4-kaPJqKsVlbzF_BRDOfro9BCSFAVF4DItXpoplw" alt="Foto profil Raka Pratama" class="w-10 h-10 rounded-full object-cover shrink-0">
+        <div class="min-w-0 flex flex-col">
+          <span class="font-label text-label-lg text-light-on-surface truncate" data-design-text-token="label-lg">Raka Pratama</span>
+          <span class="font-body text-body-md text-light-on-surface-variant truncate" data-design-text-token="body-md">raka.pratama@ui.ac.id</span>
+        </div>
+      </a>
+    </aside>
+
+    <!-- Mobile Header -->
+    <header class="lg:hidden sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant px-4 py-3 flex items-center justify-between gap-3">
+      <a href="../dashboard/HalamanDashboard.html" class="flex items-center gap-2.5">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrBwTP-VaT5SIBhZDVaEiYgD1cvUM_B26cGMNjsI-JU1agVc3k-3FyqadBG1ALADZx_4WJ2zTaqkk57G7q9lSak_dzB0oUtaLih9m7fey4oXj372xSaSshus1rJVsjXRvd3-jNz3Z9ET8MMzepE5OZIAXLdxVtubJe2EDdcMUI5Wq7BOt3qCxHPrwc6eEovKtGA-FUF798Gs3x-DJF3tJdBUr-0HHjsccjHiPO04CNlrkiUc-E3mWgJjtsk8" alt="Logo Makara Fasilkom UI" class="w-8 h-8 object-contain">
+        <span class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">RuangBareng</span>
+      </a>
+      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-md" id="mobile-mode-pill">
+        Mode: Offline
+      </span>
+    </header>
+
+    <!-- Main Form Content -->
+    <main class="flex-1 min-w-0 px-4 py-6 sm:px-8 lg:px-10 lg:py-8 pb-24 lg:pb-12">
+      <div class="max-w-3xl mx-auto flex flex-col gap-6">
+        <div class="flex flex-col gap-1 anim-enter">
+          <h1 class="font-display text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">
+            Buat Sesi Belajar Baru
+          </h1>
+          <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+            Isi detail sesi belajar agar teman-teman Fasilkom UI bisa langsung bergabung.
+          </p>
+        </div>
+
+        <form onsubmit="handleCreateSession(event)" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-6 sm:p-8 flex flex-col gap-6 anim-enter anim-delay-1">
+          <!-- Mode Sesi Selector inside Form -->
+          <div class="flex flex-col gap-2">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Mode Belajar</span>
+            <div class="grid grid-cols-2 gap-3">
+              <button type="button" onclick="switchSessionMode(&#39;offline&#39;)" id="form-mode-offline" class="flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-md border-2 border-light-secondary bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg transition duration-state-change ease-state-change">
+                <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"></path><path d="M10 6h4"></path><path d="M10 10h4"></path><path d="M10 14h4"></path>
+                </svg>
+                <span>Offline</span>
+              </button>
+              <button type="button" onclick="switchSessionMode(&#39;online&#39;)" id="form-mode-online" class="flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant font-label text-label-lg hover:bg-light-surface-container-low transition duration-state-change ease-state-change">
+                <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"></path><rect x="2" y="6" width="14" height="12" rx="2"></rect>
+                </svg>
+                <span>Online</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Mata Kuliah Searchable Dropdown (Semua Jurusan Fasilkom UI) -->
+          <div class="flex flex-col gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label for="matkul-search" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Mata Kuliah</label>
+              <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter jurusan mata kuliah">
+                <button type="button" id="jur-all" onclick="filterJurusan(&#39;all&#39;)" class="px-2.5 py-1 rounded-full bg-light-primary text-light-on-primary font-label text-label-md transition duration-state-change ease-state-change">Semua</button>
+                <button type="button" id="jur-SI" onclick="filterJurusan(&#39;SI&#39;)" class="px-2.5 py-1 rounded-full bg-light-surface-container-low text-light-on-surface-variant hover:text-light-primary font-label text-label-md transition duration-state-change ease-state-change">Sistem Informasi</button>
+                <button type="button" id="jur-IK" onclick="filterJurusan(&#39;IK&#39;)" class="px-2.5 py-1 rounded-full bg-light-surface-container-low text-light-on-surface-variant hover:text-light-primary font-label text-label-md transition duration-state-change ease-state-change">Ilmu Komputer</button>
+                <button type="button" id="jur-AI" onclick="filterJurusan(&#39;AI&#39;)" class="px-2.5 py-1 rounded-full bg-light-surface-container-low text-light-on-surface-variant hover:text-light-primary font-label text-label-md transition duration-state-change ease-state-change">Kecerdasan Buatan</button>
+              </div>
+            </div>
+            <div class="relative flex items-center">
+              <svg class="w-5 h-5 absolute left-3.5 text-light-primary pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path>
+              </svg>
+              <input id="matkul-search" type="text" list="matkul-options" value="Struktur Data &amp; Algoritma" placeholder="Ketik untuk mencari mata kuliah SI, Ilkom, atau AI..." class="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-body-md focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+              <datalist id="matkul-options"></datalist>
+            </div>
+          </div>
+
+          <!-- Tanggal & Jam Mulai -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label class="flex flex-col gap-1.5">
+              <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Tanggal</span>
+              <input type="date" value="2026-12-08" class="w-full min-h-[44px] px-3.5 py-2.5 rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-body-md focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+            </label>
+            <label class="flex flex-col gap-1.5">
+              <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Jam Mulai (WIB)</span>
+              <input type="time" value="14:00" class="w-full min-h-[44px] px-3.5 py-2.5 rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-body-md focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+            </label>
+          </div>
+
+          <!-- Kapasitas & Durasi -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label class="flex flex-col gap-1.5">
+              <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Kapasitas Maksimal Peserta</span>
+              <input type="number" min="2" max="20" value="6" class="w-full min-h-[44px] px-3.5 py-2.5 rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-body-md focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+            </label>
+            <label class="flex flex-col gap-1.5">
+              <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Durasi Belajar (menit)</span>
+              <input type="number" min="30" step="15" value="90" class="w-full min-h-[44px] px-3.5 py-2.5 rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-body-md focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+              <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Minimal 30 menit per sesi.</span>
+            </label>
+          </div>
+
+          <!-- Deskripsi Topik -->
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Deskripsi / Fokus Topik Pembelajaran</span>
+            <textarea rows="3" placeholder="Contoh: Review AVL Tree, Graph Traversal, dan latihan soal UAS tahun lalu." class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-body-md focus:border-light-primary focus:ring-1 focus:ring-light-primary">Review AVL Tree, Graph Traversal, dan latihan soal UAS tahun lalu.</textarea>
+          </label>
+
+          <!-- Vibes Belajar (3 Selectable Cards) -->
+          <div class="flex flex-col gap-2">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Vibes Belajar</span>
+            <div class="grid grid-cols-1 gap-3">
+              <button type="button" onclick="selectVibe(this)" class="vibe-card w-full text-left p-4 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest hover:border-light-primary flex items-center gap-4 transition duration-state-change ease-state-change">
+                <div class="w-10 h-10 rounded-md bg-light-primary-container text-light-primary flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle>
+                  </svg>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Pakai lagu</span>
+                  <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Belajar santai ditemani musik latar.</span>
+                </div>
+              </button>
+
+              <button type="button" onclick="selectVibe(this)" class="vibe-card w-full text-left p-4 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest hover:border-light-primary flex items-center gap-4 transition duration-state-change ease-state-change">
+                <div class="w-10 h-10 rounded-md bg-light-secondary-container text-light-secondary flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M11 5 6 9H2v6h4l5 4V5z"></path><line x1="22" x2="16" y1="9" y2="15"></line><line x1="16" x2="22" y1="9" y2="15"></line>
+                  </svg>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Tenang, semua di-mute</span>
+                  <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Fokus penuh tanpa suara obrolan.</span>
+                </div>
+              </button>
+
+              <button type="button" onclick="selectVibe(this)" class="vibe-card w-full text-left p-4 rounded-lg border-2 border-light-primary bg-light-primary-container flex items-center gap-4 transition duration-state-change ease-state-change">
+                <div class="w-10 h-10 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                  </svg>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <span class="font-title text-title-md text-light-on-primary-container" data-design-text-token="title-md">Diskusi, boleh tanya dan ngobrol</span>
+                  <span class="font-body text-body-md text-light-on-primary-container" data-design-text-token="body-md">Bebas diskusi dan saling bantu soal.</span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Conditional Offline Location Fields -->
+          <div id="offline-fields" class="flex flex-col gap-4 p-4 rounded-lg bg-light-surface-container-low border border-light-outline-variant">
+            <div class="flex flex-col gap-2">
+              <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Lokasi Fasilkom UI</span>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <label class="flex items-center gap-2.5 p-3 rounded-md bg-light-surface-container-lowest border border-light-outline-variant cursor-pointer">
+                  <input type="radio" name="lokasi" value="gedbarbar" class="text-light-secondary focus:ring-light-secondary">
+                  <span class="font-body text-body-md text-light-on-surface">Gedung Baru Baru (Gedbarbar)</span>
+                </label>
+                <label class="flex items-center gap-2.5 p-3 rounded-md bg-light-surface-container-lowest border-2 border-light-secondary cursor-pointer">
+                  <input type="radio" name="lokasi" value="gedbar" checked class="text-light-secondary focus:ring-light-secondary">
+                  <span class="font-body text-body-md text-light-on-surface">Gedung Baru (Gedbar)</span>
+                </label>
+                <label class="flex items-center gap-2.5 p-3 rounded-md bg-light-surface-container-lowest border border-light-outline-variant cursor-pointer">
+                  <input type="radio" name="lokasi" value="gedlam" class="text-light-secondary focus:ring-light-secondary">
+                  <span class="font-body text-body-md text-light-on-surface">Gedung Lama (Gedlam)</span>
+                </label>
+              </div>
+            </div>
+            <label class="flex flex-col gap-1.5">
+              <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Atau Link Google Maps Lokasi Lain (Opsional)</span>
+              <input type="url" placeholder="https://maps.app.goo.gl/..." class="w-full min-h-[44px] px-3.5 py-2.5 rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-body-md focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+            </label>
+          </div>
+
+          <!-- Conditional Online Meeting Link -->
+          <div id="online-fields" class="hidden flex-col gap-2 p-4 rounded-lg bg-light-surface-container-low border border-light-outline-variant">
+            <label class="flex flex-col gap-1.5">
+              <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Link Google Meet atau Zoom</span>
+              <input type="url" placeholder="https://meet.google.com/xxx-xxxx-xxx" class="w-full min-h-[44px] px-3.5 py-2.5 rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-body-md focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+              <span class="font-body text-body-md text-light-on-surface-variant">Link ini akan ditampilkan ke peserta yang bergabung ke sesi.</span>
+            </label>
+          </div>
+
+          <!-- Submit Button -->
+          <div class="pt-2 flex flex-col sm:flex-row items-center justify-end gap-3">
+            <span id="create-feedback" class="hidden font-label text-label-md text-success" role="status">Sesi berhasil dibuat!</span>
+            <button type="submit" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[48px] rounded-md bg-light-primary text-light-on-primary font-label text-label-lg hover:opacity-95 active:scale-[0.98] transition duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path>
+              </svg>
+              <span data-design-text-token="label-lg">Buat Sesi</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-light-surface-container-lowest border-t border-light-outline-variant px-2 py-1.5 grid grid-cols-5 gap-1" aria-label="Navigasi mobile">
+      <a href="../dashboard/HalamanDashboard.html" class="flex flex-col items-center justify-center gap-0.5 py-1.5 min-h-[44px] rounded-md text-light-on-surface-variant font-label text-label-md">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline>
+        </svg>
+        <span>Beranda</span>
+      </a>
+      <a href="HalamanBuatSesi.html" aria-current="page" class="flex flex-col items-center justify-center gap-0.5 py-1.5 min-h-[44px] rounded-md text-light-primary font-label text-label-md">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"></circle><path d="M8 12h8"></path><path d="M12 8v8"></path>
+        </svg>
+        <span>Buat</span>
+      </a>
+      <a href="../join-sesi/HalamanJoinSesi.html" class="flex flex-col items-center justify-center gap-0.5 py-1.5 min-h-[44px] rounded-md text-light-on-surface-variant font-label text-label-md">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path>
+        </svg>
+        <span>Cari</span>
+      </a>
+      <a href="../sesi-saya/HalamanSesiSaya.html" class="flex flex-col items-center justify-center gap-0.5 py-1.5 min-h-[44px] rounded-md text-light-on-surface-variant font-label text-label-md">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect width="18" height="18" x="3" y="4" rx="2" ry="2"></rect><line x1="16" x2="16" y1="2" y2="6"></line><line x1="8" x2="8" y1="2" y2="6"></line><line x1="3" x2="21" y1="10" y2="10"></line>
+        </svg>
+        <span>Sesi Saya</span>
+      </a>
+      <a href="../profil/HalamanProfil.html" class="flex flex-col items-center justify-center gap-0.5 py-1.5 min-h-[44px] rounded-md text-light-on-surface-variant font-label text-label-md">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle>
+        </svg>
+        <span>Profil</span>
+      </a>
+    </nav>
+  </div>
+
+  <script>
+    function switchSessionMode(mode) {
+      const offFields = document.getElementById('offline-fields');
+      const onFields = document.getElementById('online-fields');
+      const formOff = document.getElementById('form-mode-offline');
+      const formOn = document.getElementById('form-mode-online');
+      const sideOff = document.getElementById('sidebar-mode-offline');
+      const sideOn = document.getElementById('sidebar-mode-online');
+      const pill = document.getElementById('mobile-mode-pill');
+
+      if (mode === 'online') {
+        offFields.classList.add('hidden');
+        offFields.classList.remove('flex');
+        onFields.classList.remove('hidden');
+        onFields.classList.add('flex');
+        formOn.className = 'flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-md border-2 border-light-primary bg-light-primary-container text-light-on-primary-container font-label text-label-lg transition duration-state-change ease-state-change';
+        formOff.className = 'flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant font-label text-label-lg hover:bg-light-surface-container-low transition duration-state-change ease-state-change';
+        sideOn.className = 'flex-1 py-2 px-3 rounded-sm font-label text-label-md bg-light-primary text-light-on-primary transition duration-state-change ease-state-change';
+        sideOff.className = 'flex-1 py-2 px-3 rounded-sm font-label text-label-md text-light-on-surface-variant hover:text-light-on-surface transition duration-state-change ease-state-change';
+        pill.textContent = 'Mode: Online';
+      } else {
+        onFields.classList.add('hidden');
+        onFields.classList.remove('flex');
+        offFields.classList.remove('hidden');
+        offFields.classList.add('flex');
+        formOff.className = 'flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-md border-2 border-light-secondary bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg transition duration-state-change ease-state-change';
+        formOn.className = 'flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant font-label text-label-lg hover:bg-light-surface-container-low transition duration-state-change ease-state-change';
+        sideOff.className = 'flex-1 py-2 px-3 rounded-sm font-label text-label-md bg-light-secondary text-light-on-secondary transition duration-state-change ease-state-change';
+        sideOn.className = 'flex-1 py-2 px-3 rounded-sm font-label text-label-md text-light-on-surface-variant hover:text-light-on-surface transition duration-state-change ease-state-change';
+        pill.textContent = 'Mode: Offline';
+      }
+    }
+
+    function selectVibe(selectedBtn) {
+      document.querySelectorAll('.vibe-card').forEach((card) => {
+        card.className = 'vibe-card w-full text-left p-4 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest hover:border-light-primary flex items-center gap-4 transition duration-state-change ease-state-change';
+      });
+      selectedBtn.className = 'vibe-card w-full text-left p-4 rounded-lg border-2 border-light-primary bg-light-primary-container flex items-center gap-4 transition duration-state-change ease-state-change';
+    }
+
+    const courseCatalog = {
+      SI: [
+        'MPK Agama', 'MPK Bahasa Inggris', 'Kalkulus', 'Matematika Diskret 1', 'Dasar-Dasar Pemrograman 1',
+        'Manajemen Bisnis', 'Komunikasi Bisnis dan Teknis', 'MPKT', 'Dasar-Dasar Pemrograman 2',
+        'Matematika Diskret 2', 'Dasar-Dasar Arsitektur Komputer', 'Prinsip-Prinsip Sistem Informasi',
+        'Pemrograman Berbasis Platform', 'Struktur Data & Algoritma', 'Aljabar Linier',
+        'Sistem Operasi untuk Sistem Informasi', 'Metodologi Penelitian & Penulisan Ilmiah', 'Statistika & Probabilitas',
+        'Sistem Interaksi', 'Basis Data', 'Sistem Informasi Perusahaan dan Akuntansi',
+        'Manajemen Proyek Teknologi Informasi', 'Arsitektur dan Pemrograman Aplikasi Perusahaan',
+        'Kecerdasan Artifisial & Sains Data Dasar', 'Jaringan Komunikasi Data', 'Statistika Terapan',
+        'Analisis dan Perancangan Sistem Informasi', 'Manajemen Sistem Informasi',
+        'Proyek Pengembangan Sistem Informasi', 'Komputer & Masyarakat', 'Kerja Praktik', 'Tugas Akhir',
+        'Basis Data Lanjut', 'Manajemen Layanan TI', 'Administrasi Sistem', 'Manajemen Infrastruktur TI',
+        'Technopreneurship', 'Teknologi Mobile', 'Pengantar Keamanan Informasi',
+        'Pengembangan Perangkat Lunak Open Source', 'Integrasi Aplikasi Perusahaan', 'Dasar-Dasar Audit SI',
+        'Enterprise Architecture', 'Business Process Management', 'IS Strategy, Management & Acquisition',
+        'IT Governance', 'Data Management', 'Topik Khusus Bidang Minat Tata Kelola SI/TI',
+        'e-Dagang', 'Sistem Informasi Kesehatan', 'Konfigurasi ERP', 'Manajemen Pengetahuan',
+        'Analitika Media Sosial', 'Penambangan Data & Inteligensia Bisnis', 'Pengelolaan Data Besar',
+        'Sistem Informasi Sumber Daya Manusia', 'Manajemen Hubungan Pelanggan', 'Manajemen Rantai Suplai',
+        'Financial Technology', 'E-government', 'ICT for Development', 'Topik Khusus Bidang Minat E-Bisnis'
+      ],
+      IK: [
+        'MPK Agama', 'MPK Bahasa Inggris', 'Kalkulus 1', 'Matematika Diskret 1', 'Dasar-Dasar Pemrograman 1',
+        'Pengantar Sistem Digital', 'MPK Terintegrasi (MPKT)', 'Matematika Diskret 2', 'Dasar-Dasar Pemrograman 2',
+        'Pengantar Organisasi Komputer', 'Kalkulus 2', 'Pemrograman Berbasis Platform', 'Struktur Data & Algoritma',
+        'Aljabar Linier', 'Sistem Operasi', 'Statistika & Probabilitas', 'Basis Data', 'Sistem Interaksi',
+        'Pengantar Keamanan Perangkat Lunak', 'Teori Bahasa & Automata', 'Pemrograman Lanjut',
+        'Kecerdasan Artifisial & Sains Data Dasar', 'Jaringan Komputer', 'Analisis Numerik',
+        'Desain & Analisis Algoritma', 'Rekayasa Perangkat Lunak', 'Metodologi Penelitian dan Penulisan Ilmiah',
+        'Proyek Perangkat Lunak', 'Komputer & Masyarakat', 'Kerja Praktik',
+        'Tugas Akhir Individu atau Tugas Akhir Proyek Kelompok',
+        'Deep Learning', 'Computer Vision', 'Simulasi dan Pemodelan', 'Pemelajaran Mesin',
+        'Game Development', 'Persamaan Differensial', 'Technopreneurship', 'Topik Khusus Ilmu Komputer',
+        'Software Product Line Engineering', 'Pemrograman Fungsional', 'Penjaminan Mutu Perangkat Lunak',
+        'Teknik Kompilator', 'Basis Data Lanjut', 'Representasi Pengetahuan dan Penalaran',
+        'Pemrograman Logika', 'Administrasi Sistem', 'Arsitektur Aplikasi Web', 'Geometri Komputasional',
+        'Pemrograman Kompetitif', 'Praktikum Pemrograman Kompetitif', 'Pemrograman Paralel',
+        'Pemrograman Sistem', 'Sistem Terdistribusi', 'Internet of Things', 'Forensik Digital',
+        'Ethical Hacking', 'Kriptografi dan Keamanan Informasi', 'Graf Pengetahuan', 'Temu-balik Informasi',
+        'Pengolahan Bahasa Manusia', 'Bioinformatika', 'Penambangan Data', 'Sistem Tertanam',
+        'Pemrosesan Bahasa Lisan', 'Robotika', 'Pengajaran Berbantuan Komputer (PBK)'
+      ],
+      AI: [
+        'Logic and Discrete Structures', 'Univariate Calculus', 'Multivariate Calculus', 'Linear Structure',
+        'Statistics and Probability', 'Programming Foundations 1', 'Programming Foundations 2',
+        'Data Structures and Algorithms', 'Religion', 'English', 'Integrated Character Development',
+        'Internship', 'Research Methodology and Scientific Writing', 'Undergraduate Thesis',
+        'AI Ethics', 'Data Science and Machine Learning', 'Knowledge Representation and Reasoning',
+        'Search and Optimization', 'Deep Learning', 'Computer Vision', 'Natural Language Processing',
+        'Generative AI', 'Databases', 'Data Engineering Foundations',
+        'Introduction to Computer Architecture and Operating Systems',
+        'Architecture, Engineering, and Operations of AI Applications', 'Computer System Networks',
+        'AI Product Design', 'AI Product Development Project', 'AI Databases', 'Bioinformatics',
+        'Data & Information Visualization', 'Data Mining', 'Classical Machine Learning', 'Edge AI',
+        'Graph Machine Learning', 'Information Retrieval', 'Knowledge Graph',
+        'Large-scale Social Data Analytics', 'Logic Programming', 'Quantitative Forecasting',
+        'Reinforcement Learning', 'Robotics', 'Spoken Language Processing'
+      ]
+    };
+
+    function filterJurusan(jur) {
+      ['all', 'SI', 'IK', 'AI'].forEach((k) => {
+        const btn = document.getElementById(`jur-${k}`);
+        if (!btn) return;
+        btn.className = k === jur
+          ? 'px-2.5 py-1 rounded-full bg-light-primary text-light-on-primary font-label text-label-md transition duration-state-change ease-state-change'
+          : 'px-2.5 py-1 rounded-full bg-light-surface-container-low text-light-on-surface-variant hover:text-light-primary font-label text-label-md transition duration-state-change ease-state-change';
+      });
+      const datalist = document.getElementById('matkul-options');
+      const items = jur === 'all'
+        ? Array.from(new Set([...courseCatalog.SI, ...courseCatalog.IK, ...courseCatalog.AI]))
+        : courseCatalog[jur];
+      datalist.innerHTML = items.map((m) => `<option value="${m}"></option>`).join('');
+    }
+
+    filterJurusan('all');
+
+    function handleCreateSession(e) {
+      e.preventDefault();
+      document.getElementById('create-feedback').classList.remove('hidden');
+    }
+  </script>
+
+
+</body></html>
