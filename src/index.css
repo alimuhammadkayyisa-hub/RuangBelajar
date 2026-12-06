@@ -3,15 +3,15 @@
 @theme {
   --color-light-primary: #001F7A;
   --color-light-on-primary: #FFFFFF;
-  --color-light-primary-container: #DCE4FF;
+  --color-light-primary-container: #E8EEFF;
   --color-light-on-primary-container: #001454;
 
   --color-light-secondary: #C8001A;
   --color-light-on-secondary: #FFFFFF;
-  --color-light-secondary-container: #FFE0E3;
+  --color-light-secondary-container: #FCE8EB;
   --color-light-on-secondary-container: #5C000A;
 
-  --color-light-surface: #F8FAFC;
+  --color-light-surface: #F7F8FC;
   --color-light-surface-lowest: #FFFFFF;
   --color-light-surface-low: #F1F5F9;
   --color-light-surface-container: #E8EDF5;
@@ -39,6 +39,33 @@
   --font-mono: 'Reddit Mono', monospace;
 }
 
+:root {
+  --motion-instant: 100ms;
+  --motion-fast: 150ms;
+  --motion-normal: 220ms;
+  --motion-medium: 300ms;
+  --motion-page: 350ms;
+  --motion-showcase: 650ms;
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-motion="reduced"] {
+  --motion-instant: 40ms;
+  --motion-fast: 60ms;
+  --motion-normal: 90ms;
+  --motion-medium: 120ms;
+  --motion-page: 140ms;
+  --motion-showcase: 200ms;
+}
+
+[data-motion="minimal"] *,
+[data-motion="minimal"] *::before,
+[data-motion="minimal"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
 @keyframes fadeSlideUp {
   0% {
     opacity: 0;
@@ -47,6 +74,28 @@
   100% {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes pageCrossfade {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.995);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes modalSpringIn {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -65,8 +114,70 @@
   }
 }
 
+@keyframes floatGentle {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes breatheAura {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes confettiDrop {
+  0% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(48px) rotate(180deg);
+  }
+}
+
+@keyframes dashFlow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
 .animate-entrance {
-  animation: fadeSlideUp 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fadeSlideUp var(--motion-page) var(--ease-spring) both;
+}
+
+.animate-page-transition {
+  animation: pageCrossfade var(--motion-page) var(--ease-spring) both;
+}
+
+.animate-modal-spring {
+  animation: modalSpringIn var(--motion-medium) var(--ease-spring) both;
+}
+
+.animate-float-card {
+  animation: floatGentle 4.8s ease-in-out infinite;
+}
+
+.animate-float-card-delayed {
+  animation: floatGentle 5.4s ease-in-out 1.2s infinite;
+}
+
+.animate-breathe {
+  animation: breatheAura 3.6s ease-in-out infinite;
+}
+
+.animate-connection-line {
+  stroke-dasharray: 6 6;
+  animation: dashFlow 2.4s linear infinite;
 }
 
 .delay-1 {
@@ -81,19 +192,115 @@
   animation-delay: 180ms;
 }
 
+.delay-4 {
+  animation-delay: 240ms;
+}
+
 .card-interactive {
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-              box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-              border-color 0.2s ease;
+  transition: transform var(--motion-normal) var(--ease-spring),
+              box-shadow var(--motion-normal) var(--ease-spring),
+              border-color var(--motion-fast) ease;
 }
 
 .card-interactive:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 24px -10px rgba(0, 31, 122, 0.12);
+  transform: translateY(-3px) scale(1.004);
+  box-shadow: 0 14px 28px -10px rgba(0, 31, 122, 0.14);
+  border-color: rgba(0, 31, 122, 0.28);
+}
+
+.card-interactive:active {
+  transform: translateY(-1px) scale(0.996);
+}
+
+.btn-magnetic {
+  transition: transform var(--motion-fast) var(--ease-spring),
+              box-shadow var(--motion-fast) var(--ease-spring),
+              background-color var(--motion-fast) ease;
+}
+
+.btn-magnetic:hover {
+  transform: translateY(-1.5px);
+  box-shadow: 0 10px 22px -6px rgba(0, 31, 122, 0.28);
+}
+
+.btn-magnetic:active {
+  transform: translateY(0px) scale(0.985);
+}
+
+@keyframes logoFloatPulse {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+    filter: drop-shadow(0 3px 10px rgba(0, 31, 122, 0.14));
+  }
+  50% {
+    transform: translateY(-2.5px) scale(1.018);
+    filter: drop-shadow(0 6px 16px rgba(200, 0, 26, 0.22));
+  }
+}
+
+@keyframes logoShimmerSweep {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  45%, 100% {
+    transform: translateX(240%) skewX(-22deg);
+  }
+}
+
+@keyframes logoAuraGlow {
+  0%, 100% {
+    box-shadow: 0 4px 18px -4px rgba(0, 31, 122, 0.18), 0 0 0 1px rgba(0, 31, 122, 0.08);
+  }
+  50% {
+    box-shadow: 0 8px 26px -4px rgba(200, 0, 26, 0.22), 0 0 0 1px rgba(200, 0, 26, 0.16);
+  }
+}
+
+.logo-brand-shell {
+  position: relative;
+  overflow: hidden;
+  animation: logoAuraGlow 4.4s ease-in-out infinite;
+  transition: transform var(--motion-normal) var(--ease-spring),
+              box-shadow var(--motion-normal) var(--ease-spring);
+}
+
+.logo-brand-shell::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 48%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.65) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  animation: logoShimmerSweep 4.8s var(--ease-spring) infinite;
+}
+
+.logo-brand-shell:hover {
+  transform: translateY(-2px) scale(1.025);
+  box-shadow: 0 12px 28px -6px rgba(0, 31, 122, 0.28), 0 0 0 1.5px rgba(200, 0, 26, 0.24);
+}
+
+.logo-brand-img {
+  animation: logoFloatPulse 4.2s ease-in-out infinite;
+  transition: transform var(--motion-normal) var(--ease-spring);
+}
+
+.logo-brand-shell:hover .logo-brand-img {
+  transform: scale(1.04);
 }
 
 .live-dot {
   animation: pulseRing 2s infinite;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-reduced-motion: reduce) {

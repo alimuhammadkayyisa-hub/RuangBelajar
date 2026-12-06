@@ -172,7 +172,7 @@ export function GeminiStudyAssistant({
                 : 'text-light-on-surface-variant hover:text-light-on-surface'
             }`}
           >
-            Slide/PDF → Poll
+            Slide/PDF ke Poll
           </button>
           <button
             type="button"

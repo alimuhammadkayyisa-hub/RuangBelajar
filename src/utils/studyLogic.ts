@@ -24,6 +24,9 @@ export interface StudySessionRecord {
   deskripsi: string;
   vibes: SessionVibe;
   lokasi: string;
+  lokasiLat?: number;
+  lokasiLng?: number;
+  lokasiMapsUrl?: string;
   tagAkademik: AcademicTag;
   isDropIn: boolean;
   status: SessionStatus;
@@ -358,4 +361,53 @@ export function generateIcsContent(session: StudySessionRecord): string {
     'END:VEVENT',
     'END:VCALENDAR',
   ].join('\r\n');
+}
+
+/**
+ * 10. Resolve Offline Campus Spot Coordinates & Google Maps Navigation URL
+ */
+export function resolveSpotCoordinates(spotLabel: string): { lat: number; lng: number } {
+  const normalized = (spotLabel || '').toLowerCase();
+  const matched = FASILKOM_CAMPUS_SPOTS.find((spot) => {
+    const spotKey = spot.nama.toLowerCase();
+    const idKey = spot.id.toLowerCase();
+    if (idKey === 'gedbar' && normalized.includes('gedbarbar')) return false;
+    return normalized.includes(spotKey) || normalized.includes(idKey);
+  });
+
+  if (matched) {
+    return { lat: matched.lat, lng: matched.lng };
+  }
+  // Default Fasilkom UI Depok Campus Center
+  return { lat: -6.36462, lng: 106.82868 };
+}
+
+export function buildOfflineSessionMapsUrl(session: {
+  lokasi: string;
+  lokasiLat?: number;
+  lokasiLng?: number;
+  lokasiMapsUrl?: string;
+}): string {
+  const customUrl = (session.lokasiMapsUrl || '').trim();
+  if (
+    customUrl &&
+    (customUrl.startsWith('https://www.google.com/maps') ||
+      customUrl.startsWith('https://maps.google.com') ||
+      customUrl.startsWith('https://maps.app.goo.gl') ||
+      customUrl.startsWith('https://goo.gl/maps'))
+  ) {
+    return customUrl;
+  }
+
+  if (
+    typeof session.lokasiLat === 'number' &&
+    typeof session.lokasiLng === 'number' &&
+    !Number.isNaN(session.lokasiLat) &&
+    !Number.isNaN(session.lokasiLng)
+  ) {
+    return `https://www.google.com/maps/search/?api=1&query=${session.lokasiLat.toFixed(6)},${session.lokasiLng.toFixed(6)}`;
+  }
+
+  const resolved = resolveSpotCoordinates(session.lokasi);
+  return `https://www.google.com/maps/search/?api=1&query=${resolved.lat.toFixed(6)},${resolved.lng.toFixed(6)}`;
 }

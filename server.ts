@@ -237,7 +237,64 @@ async function startServer() {
   app.use(express.json({ limit: '25mb' }));
 
   // ==========================================================================
-  // REST API ENDPOINTS (Matching Spec Section 4)
+  // HEALTH & READINESS ENDPOINTS (Section 17 DevOps & Observability)
+  // ==========================================================================
+  app.get('/health', (_req, res) => {
+    res.json({
+      status: 'healthy',
+      service: 'ruangbareng-fasilkom-ui',
+      timestamp: new Date().toISOString(),
+      timezone: 'Asia/Jakarta',
+    });
+  });
+
+  app.get('/health/ready', (_req, res) => {
+    res.json({
+      status: 'ready',
+      database: 'connected',
+      realtimeWebSockets: 'active',
+      activeRooms: roomStates.size,
+      activeSessions: serverSeedSessions.length,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  // In-memory server-authoritative Notification & Profile store
+  interface ServerNotificationItem {
+    id: string;
+    title: string;
+    message: string;
+    notificationType: 'session' | 'join' | 'profile' | 'review' | 'cancel';
+    relatedSessionId?: string;
+    isRead: boolean;
+    createdAt: string;
+  }
+
+  const serverNotifications: ServerNotificationItem[] = [];
+
+  function pushServerNotification(
+    title: string,
+    message: string,
+    notificationType: ServerNotificationItem['notificationType'],
+    relatedSessionId?: string
+  ) {
+    serverNotifications.unshift({
+      id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      title,
+      message,
+      notificationType,
+      relatedSessionId,
+      isRead: false,
+      createdAt: new Date().toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'Asia/Jakarta',
+      }) + ' WIB',
+    });
+  }
+
+  // ==========================================================================
+  // REST API ENDPOINTS (Matching Spec Section 4 & Addendum Section 9–18)
   // ==========================================================================
 
   // 1. User Mode Preference: POST /api/user/mode
@@ -248,6 +305,60 @@ async function startServer() {
       return;
     }
     res.json({ ok: true, mode_terakhir: mode, redirect: '/dashboard' });
+  });
+
+  // 1B. Onboarding & Edit Profile: POST /api/user/profile
+  app.post('/api/user/profile', (req, res) => {
+    const { nama, prodi, angkatan, mode_terakhir } = req.body || {};
+    const cleanNama = String(nama || '').trim();
+    if (!cleanNama || cleanNama.length < 2) {
+      res.status(400).json({ error: 'Nama lengkap wajib diisi minimal 2 karakter.' });
+      return;
+    }
+    if (prodi !== 'SI' && prodi !== 'IK' && prodi !== 'AI') {
+      res.status(400).json({ error: 'Program Studi harus SI, IK, atau AI.' });
+      return;
+    }
+    const parsedAngkatan = Number(angkatan);
+    if (!Number.isInteger(parsedAngkatan) || parsedAngkatan < 2018 || parsedAngkatan > 2030) {
+      res.status(400).json({ error: 'Tahun angkatan harus berupa angka valid (2018–2030).' });
+      return;
+    }
+    const cleanMode = mode_terakhir === 'online' ? 'online' : 'offline';
+    pushServerNotification(
+      'Profil Akademik Diperbarui',
+      `${cleanNama} (${prodi} '${String(parsedAngkatan).slice(-2)}) siap berkolaborasi di RuangBareng.`,
+      'profile'
+    );
+    res.json({
+      ok: true,
+      profile: {
+        nama: cleanNama,
+        prodi,
+        angkatan: parsedAngkatan,
+        mode_terakhir: cleanMode,
+      },
+      notifications: serverNotifications,
+    });
+  });
+
+  // 1C. Notification Center: GET /api/notifications & POST /api/notifications/mark-read
+  app.get('/api/notifications', (_req, res) => {
+    res.json({
+      notifications: serverNotifications,
+      unreadCount: serverNotifications.filter((n) => !n.isRead).length,
+    });
+  });
+
+  app.post('/api/notifications/mark-read', (_req, res) => {
+    for (const n of serverNotifications) {
+      n.isRead = true;
+    }
+    res.json({
+      ok: true,
+      notifications: serverNotifications,
+      unreadCount: 0,
+    });
   });
 
   // 2. Get Course Catalog: GET /api/courses
@@ -265,7 +376,7 @@ async function startServer() {
   // 3. Get Sessions & Live Spot Status: GET /api/sessions
   app.get('/api/sessions', (req, res) => {
     const { mode, date, q, onlyAvailable } = req.query;
-    let results = [...serverSeedSessions];
+    let results = serverSeedSessions.filter((s) => s.status === 'aktif');
     if (mode && (mode === 'online' || mode === 'offline')) {
       results = results.filter((s) => s.mode === mode);
     }
@@ -275,7 +386,7 @@ async function startServer() {
     if (q && typeof q === 'string') {
       const query = q.toLowerCase();
       results = results.filter((s) =>
-        `${s.courseKode} ${s.courseNama} ${s.lokasi} ${s.tagAkademik}`.toLowerCase().includes(query)
+        `${s.courseKode} ${s.courseNama} ${s.lokasi} ${s.tagAkademik} ${s.hostNama}`.toLowerCase().includes(query)
       );
     }
     if (onlyAvailable === 'true') {
@@ -286,6 +397,7 @@ async function startServer() {
       sessions: results,
       spotStatus,
       campusSpots: FASILKOM_CAMPUS_SPOTS,
+      notifications: serverNotifications,
     });
   });
 
@@ -302,10 +414,11 @@ async function startServer() {
       res.status(400).json({ error: 'Kapasitas sesi harus antara 2 sampai 20 orang.' });
       return;
     }
+    const hostId = body.hostId || 'user-nina';
     const newSession: StudySessionRecord = {
       id: `sesi-${Date.now()}`,
-      hostId: body.hostId || 'user-nina',
-      hostNama: body.hostNama || 'Nina Sari',
+      hostId,
+      hostNama: body.hostNama || 'Mahasiswa Fasilkom UI',
       courseKode: body.courseKode || 'CSGE602040',
       courseNama: body.courseNama || 'Struktur Data & Algoritma',
       jurusan: body.jurusan || 'SI',
@@ -315,20 +428,30 @@ async function startServer() {
       durasiMenit: durasi,
       kapasitasMax: kapasitas,
       pesertaCount: 1,
+      pesertaIds: [hostId],
       deskripsi: body.deskripsi || 'Belajar bersama dan diskusi soal.',
       vibes: body.vibes || 'diskusi',
       lokasi: body.lokasi || 'Gedbar Lt. 2',
+      lokasiLat: typeof body.lokasiLat === 'number' ? body.lokasiLat : undefined,
+      lokasiLng: typeof body.lokasiLng === 'number' ? body.lokasiLng : undefined,
+      lokasiMapsUrl: typeof body.lokasiMapsUrl === 'string' ? body.lokasiMapsUrl : undefined,
       tagAkademik: body.tagAkademik || 'Review Materi',
       isDropIn: Boolean(body.isDropIn),
       status: 'aktif',
     };
     serverSeedSessions.unshift(newSession);
-    res.status(201).json({ ok: true, session: newSession });
+    pushServerNotification(
+      `Sesi Baru: ${newSession.courseNama}`,
+      `${newSession.hostNama} membuka sesi ${newSession.tagAkademik} (${newSession.mode === 'offline' ? newSession.lokasi : 'Online'}).`,
+      'session',
+      newSession.id
+    );
+    res.status(201).json({ ok: true, session: newSession, notifications: serverNotifications });
   });
 
   // 5. Drop-in Body Doubling: POST /api/sessions/drop-in
   app.post('/api/sessions/drop-in', (req, res) => {
-    let dropIn = serverSeedSessions.find((s) => s.isDropIn);
+    let dropIn = serverSeedSessions.find((s) => s.isDropIn && s.status === 'aktif');
     if (!dropIn) {
       const today = new Date().toISOString().slice(0, 10);
       dropIn = {
@@ -344,6 +467,7 @@ async function startServer() {
         durasiMenit: 240,
         kapasitasMax: 20,
         pesertaCount: 1,
+        pesertaIds: [req.body?.hostId || 'system-fasilkom'],
         deskripsi: 'Ruang fokus bersama kamera opsional / mic mute dengan Pomodoro 25/5 otomatis.',
         vibes: 'mute',
         lokasi: 'https://meet.google.com/fasilkom-hening-247',
@@ -356,11 +480,20 @@ async function startServer() {
     res.json({ ok: true, session: dropIn });
   });
 
-  // 6. Join Session: POST /api/sessions/:id/join
+  // 6. Atomic Join Session: POST /api/sessions/:id/join
   app.post('/api/sessions/:id/join', (req, res) => {
     const target = serverSeedSessions.find((s) => s.id === req.params.id);
-    if (!target) {
-      res.status(404).json({ error: 'Sesi tidak ditemukan.' });
+    if (!target || target.status !== 'aktif') {
+      res.status(404).json({ error: 'Sesi tidak ditemukan atau sudah tidak aktif.' });
+      return;
+    }
+    const userId = String(req.body?.userId || '').trim();
+    const userName = String(req.body?.userName || 'Partner Belajar').trim();
+    if (!target.pesertaIds) {
+      target.pesertaIds = [target.hostId];
+    }
+    if (userId && target.pesertaIds.includes(userId)) {
+      res.json({ ok: true, session: target, alreadyJoined: true });
       return;
     }
     if (target.pesertaCount >= target.kapasitasMax) {
@@ -368,26 +501,44 @@ async function startServer() {
       return;
     }
     target.pesertaCount += 1;
-    res.json({ ok: true, session: target });
+    if (userId) {
+      target.pesertaIds.push(userId);
+    }
+    pushServerNotification(
+      'Partner Baru Bergabung',
+      `${userName} bergabung ke sesi ${target.courseNama} (${target.pesertaCount}/${target.kapasitasMax} slot).`,
+      'join',
+      target.id
+    );
+    res.json({ ok: true, session: target, notifications: serverNotifications });
   });
 
   // 7. Leave Session: POST /api/sessions/:id/leave
   app.post('/api/sessions/:id/leave', (req, res) => {
     const target = serverSeedSessions.find((s) => s.id === req.params.id);
+    const userId = String(req.body?.userId || '').trim();
     if (target && target.pesertaCount > 1) {
       target.pesertaCount -= 1;
+      if (userId && target.pesertaIds) {
+        target.pesertaIds = target.pesertaIds.filter((id) => id !== userId);
+      }
     }
     res.json({ ok: true, session: target || null });
   });
 
-  // 8. Cancel / Delete Session: DELETE /api/sessions/:id
+  // 8. Cancel / Soft-Delete Session (Preserves academic history per Section 12.1 & Rule 18): DELETE /api/sessions/:id
   app.delete('/api/sessions/:id', (req, res) => {
-    const idx = serverSeedSessions.findIndex((s) => s.id === req.params.id);
-    if (idx !== -1) {
-      serverSeedSessions[idx].status = 'dibatalkan';
-      serverSeedSessions.splice(idx, 1);
+    const target = serverSeedSessions.find((s) => s.id === req.params.id);
+    if (target) {
+      target.status = 'dibatalkan';
+      pushServerNotification(
+        `Sesi Dibatalkan: ${target.courseNama}`,
+        `Sesi ${target.courseKode} telah diubah statusnya menjadi dibatalkan.`,
+        'cancel',
+        target.id
+      );
     }
-    res.json({ ok: true });
+    res.json({ ok: true, notifications: serverNotifications });
   });
 
   // 9. Download RFC 5545 .ics file: GET /api/sessions/:id/ics

@@ -12,9 +12,34 @@ import {
   calculateCourseHoursBreakdown,
   generateGoogleCalendarUrl,
   generateIcsContent,
+  resolveSpotCoordinates,
+  buildOfflineSessionMapsUrl,
   type StudySessionRecord,
   type StudyLogRecord,
 } from './studyLogic';
+import { formatStudentNameFromEmail } from '../data/allowedEmails';
+
+test('resolveSpotCoordinates and buildOfflineSessionMapsUrl resolve campus spots and coordinates accurately', () => {
+  const gedbarbarCoords = resolveSpotCoordinates('Gedbarbar Lantai Dasar');
+  assert.equal(gedbarbarCoords.lat, -6.36421);
+  assert.equal(gedbarbarCoords.lng, 106.82915);
+
+  const customUrl = buildOfflineSessionMapsUrl({
+    lokasi: 'Kafe Kukel',
+    lokasiLat: -6.3612,
+    lokasiLng: 106.8315,
+  });
+  assert.equal(
+    customUrl,
+    'https://www.google.com/maps/search/?api=1&query=-6.361200,106.831500'
+  );
+
+  const directMapsLink = buildOfflineSessionMapsUrl({
+    lokasi: 'Perpus UI',
+    lokasiMapsUrl: 'https://maps.app.goo.gl/fasilkomui',
+  });
+  assert.equal(directMapsLink, 'https://maps.app.goo.gl/fasilkomui');
+});
 
 test('isValidUiEmail enforces @ui.ac.id domain validation and registered Fasilkom whitelist emails', () => {
   assert.equal(isValidUiEmail('afiif.abdurrahman@ui.ac.id'), true);
@@ -25,6 +50,8 @@ test('isValidUiEmail enforces @ui.ac.id domain validation and registered Fasilko
   assert.equal(isValidUiEmail('fake@ui.ac.id.evil.com'), false);
   assert.equal(isValidUiEmail('@ui.ac.id'), false);
   assert.equal(isValidUiEmail(''), false);
+  assert.equal(formatStudentNameFromEmail('afiif.abdurrahman@ui.ac.id'), 'Afiif Abdurrahman');
+  assert.equal(formatStudentNameFromEmail('radya.rasyad@ui.ac.id'), 'Radya Rasyad');
 });
 
 test('filterFasilkomCourses filters across SI, IK, and AI courses accurately', () => {

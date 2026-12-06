@@ -6,7 +6,6 @@ import {
 } from './data/courses';
 import { formatStudentNameFromEmail } from './data/allowedEmails';
 import {
-  isValidUiEmail,
   filterFasilkomCourses,
   calculateCampusSpotStatus,
   getCapacityStatus,
@@ -15,6 +14,8 @@ import {
   calculatePollPercentages,
   calculateCourseHoursBreakdown,
   generateGoogleCalendarUrl,
+  resolveSpotCoordinates,
+  buildOfflineSessionMapsUrl,
   type StudySessionRecord,
   type StudyLogRecord,
   type SessionMode,
@@ -24,14 +25,23 @@ import {
 import {
   auth,
   signInWithGoogleUiDomain,
+  updateUserProfileInFirestore,
   saveStudySessionToFirestore,
   getCachedGoogleAccessToken,
   requestGoogleCalendarToken,
   createGoogleCalendarEventDirect,
 } from './lib/firebase';
 import { FasilkomCampusMap } from './components/FasilkomCampusMap';
+import {
+  OfflineLocationPicker,
+  OfflineSessionMiniMap,
+} from './components/OfflineLocationPicker';
 import { GeminiStudyAssistant } from './components/GeminiStudyAssistant';
 import { PythonBackendModal } from './components/PythonBackendModal';
+import {
+  OnboardingProfileModal,
+  type ProfileFormValues,
+} from './components/OnboardingProfileModal';
 
 type RoutePath =
   | '/login'
@@ -111,8 +121,12 @@ const INITIAL_STUDY_LOGS: StudyLogRecord[] = [];
 const INITIAL_FAVORITE_PARTNERS: FavoritePartnerItem[] = [];
 
 export default function App() {
-  // Normalize initial path — default to /login on fresh launch
+  // Normalize initial path — default to /login on fresh launch, support ?autostart=1
   const getInitialRoute = (): RoutePath => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('autostart') === '1') {
+      return '/dashboard';
+    }
     const p = window.location.pathname;
     if (
       p === '/login' ||
@@ -153,13 +167,39 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isPythonModalOpen, setIsPythonModalOpen] = useState(false);
 
+  // Onboarding & Edit Profile Modal State (Nama, Jurusan, Angkatan)
+  const [isOnboardingModalOpen, setIsOnboardingModalOpen] = useState<boolean>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('onboarding') === '1';
+  });
+  const [isFirstTimeOnboarding, setIsFirstTimeOnboarding] = useState<boolean>(true);
+
+  // Motion Preference State (Section 22.14: Penuh | Dikurangi | Minimal)
+  const [motionMode, setMotionMode] = useState<'full' | 'reduced' | 'minimal'>('full');
+
+  // Pomodoro Immersive Focus View State (Section 22.5)
+  const [isFocusViewOpen, setIsFocusViewOpen] = useState<boolean>(false);
+
+  // Notification Center State (Section 14.4)
+  const [notifications, setNotifications] = useState<
+    Array<{
+      id: string;
+      title: string;
+      message: string;
+      notificationType: string;
+      relatedSessionId?: string;
+      isRead: boolean;
+      createdAt: string;
+    }>
+  >([]);
+  const [isNotifOpen, setIsNotifOpen] = useState<boolean>(false);
+
   // Google Calendar Confirmation Modal State (Required by workspace-integration skill)
   const [calendarConfirmSession, setCalendarConfirmSession] =
     useState<StudySessionRecord | null>(null);
   const [calendarSyncing, setCalendarSyncing] = useState(false);
 
   // Login Screen State
-  const [loginEmailInput, setLoginEmailInput] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
 
   // Buat Sesi Form State
@@ -172,11 +212,23 @@ export default function App() {
   const [formKapasitas, setFormKapasitas] = useState(5);
   const [formDurasi, setFormDurasi] = useState(90);
   const [formLokasiGedung, setFormLokasiGedung] = useState('Gedbar Lt. 2');
+  const [formLokasiLat, setFormLokasiLat] = useState<number>(-6.36462);
+  const [formLokasiLng, setFormLokasiLng] = useState<number>(106.82868);
+  const [formLokasiMapsUrl, setFormLokasiMapsUrl] = useState<string>(
+    'https://www.google.com/maps/search/?api=1&query=-6.364620,106.828680'
+  );
   const [formMeetUrl, setFormMeetUrl] = useState('https://meet.google.com/fas-belajar-ui');
   const [formTagAkademik, setFormTagAkademik] = useState<AcademicTag>('Persiapan Quiz');
   const [formDeskripsi, setFormDeskripsi] = useState('');
   const [formVibes, setFormVibes] = useState<SessionVibe>('diskusi');
   const [formError, setFormError] = useState<string | null>(null);
+  const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
+
+  useEffect(() => {
+    const onQuotaExceeded = () => setGmpQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
+    return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+  }, []);
 
   // Join Sesi Filter State
   const [joinSearchQuery, setJoinSearchQuery] = useState('');
@@ -229,13 +281,16 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  // Load initial sessions from server
+  // Load initial sessions and notifications from server
   const fetchSessions = async () => {
     try {
       const res = await fetch('/api/sessions');
       const data = await res.json();
       if (Array.isArray(data.sessions)) {
         setSessions(data.sessions);
+      }
+      if (Array.isArray(data.notifications)) {
+        setNotifications(data.notifications);
       }
     } catch {
       // Fallback handled gracefully
@@ -363,43 +418,86 @@ export default function App() {
   // EVENT HANDLERS
   // ============================================================================
 
-  const handleSimulatedUiLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoginError(null);
-    if (!isValidUiEmail(loginEmailInput)) {
-      setLoginError(
-        `Akses Ditolak: Email "${loginEmailInput}" belum terdaftar di whitelist mahasiswa Fasilkom UI (@ui.ac.id). Hanya mahasiswa Fasilkom UI terdaftar yang diizinkan masuk.`
-      );
-      return;
-    }
-    const cleanEmail = loginEmailInput.trim().toLowerCase();
-    const localName = formatStudentNameFromEmail(cleanEmail);
-    setUser((prev) => ({
-      ...prev,
-      uid: `ui-${cleanEmail.split('@')[0]}`,
-      email: cleanEmail,
-      nama: localName || 'Mahasiswa Fasilkom',
-    }));
-    showToast(`Selamat datang di RuangBareng, ${localName || 'Mahasiswa Fasilkom'} (${cleanEmail})!`);
-    navigate('/pilih-mode');
-  };
-
   const handleGoogleOAuthPopupLogin = async () => {
     setLoginError(null);
     try {
       const result = await signInWithGoogleUiDomain();
+      const suggestedNama = result.nama || formatStudentNameFromEmail(result.email);
       setUser((prev) => ({
         ...prev,
         uid: result.uid,
         email: result.email,
-        nama: result.nama,
+        nama: suggestedNama,
       }));
-      showToast(`Terverifikasi dengan Google sebagai ${result.email}`);
-      navigate('/pilih-mode');
+      showToast(`Login Google berhasil (${result.email}). Silakan lengkapi profil akademikmu!`);
+      setIsFirstTimeOnboarding(true);
+      setIsOnboardingModalOpen(true);
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : 'Gagal masuk dengan Google OAuth';
       setLoginError(message);
+    }
+  };
+
+  const handleSaveProfileOnboarding = async (values: ProfileFormValues) => {
+    try {
+      const res = await fetch('/api/user/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(values),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Gagal menyimpan profil');
+      }
+      if (Array.isArray(data.notifications)) {
+        setNotifications(data.notifications);
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message.includes('wajib')) {
+        throw err;
+      }
+    }
+
+    setUser((prev) => ({
+      ...prev,
+      nama: values.nama,
+      prodi: values.prodi,
+      angkatan: values.angkatan,
+      mode_terakhir: values.mode_terakhir,
+    }));
+    setFormMode(values.mode_terakhir);
+
+    await updateUserProfileInFirestore({
+      nama: values.nama,
+      prodi: values.prodi,
+      angkatan: values.angkatan,
+      mode_terakhir: values.mode_terakhir,
+      streak_hari: user.streak_hari,
+      total_jam_belajar: user.total_jam_belajar,
+      helpful_count: user.helpful_count,
+    });
+
+    setIsOnboardingModalOpen(false);
+    showToast(
+      `Profil tersimpan: ${values.nama} (${JURUSAN_MAP[values.prodi]} '${String(
+        values.angkatan
+      ).slice(-2)})!`
+    );
+    if (route === '/login') {
+      navigate('/pilih-mode');
+    }
+  };
+
+  const handleMarkNotificationsRead = async () => {
+    try {
+      const res = await fetch('/api/notifications/mark-read', { method: 'POST' });
+      const data = await res.json();
+      if (Array.isArray(data.notifications)) {
+        setNotifications(data.notifications);
+      }
+    } catch {
+      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
     }
   };
 
@@ -464,6 +562,25 @@ export default function App() {
     const lokasiFinal =
       formMode === 'offline' ? formLokasiGedung : formMeetUrl || 'Google Meet';
 
+    const resolvedOfflineCoords = resolveSpotCoordinates(lokasiFinal);
+    const finalLat =
+      formMode === 'offline'
+        ? formLokasiLat || resolvedOfflineCoords.lat
+        : undefined;
+    const finalLng =
+      formMode === 'offline'
+        ? formLokasiLng || resolvedOfflineCoords.lng
+        : undefined;
+    const finalMapsUrl =
+      formMode === 'offline'
+        ? buildOfflineSessionMapsUrl({
+            lokasi: lokasiFinal,
+            lokasiLat: finalLat,
+            lokasiLng: finalLng,
+            lokasiMapsUrl: formLokasiMapsUrl,
+          })
+        : undefined;
+
     try {
       const res = await fetch('/api/sessions', {
         method: 'POST',
@@ -484,6 +601,9 @@ export default function App() {
             `Belajar bareng ${courseObj.nama} (${formTagAkademik}).`,
           vibes: formVibes,
           lokasi: lokasiFinal,
+          lokasiLat: finalLat,
+          lokasiLng: finalLng,
+          lokasiMapsUrl: finalMapsUrl,
           tagAkademik: formTagAkademik,
           isDropIn: false,
         }),
@@ -650,19 +770,15 @@ export default function App() {
           <button
             type="button"
             onClick={() => navigate('/dashboard')}
-            className="flex items-center gap-2.5 cursor-pointer text-left"
+            className="logo-brand-shell flex items-center cursor-pointer text-left shrink-0 rounded-xl bg-white px-3 py-1 border border-light-surface-high"
+            aria-label="RuangBareng Beranda"
           >
-            <div className="w-9 h-9 rounded-lg bg-light-primary flex items-center justify-center text-white font-display font-bold text-lg shadow-xs">
-              R
-            </div>
-            <div>
-              <span className="font-display font-bold text-lg tracking-tight text-light-on-surface block leading-none">
-                RuangBareng
-              </span>
-              <span className="font-mono text-[11px] text-light-on-surface-variant font-medium">
-                Fasilkom UI
-              </span>
-            </div>
+            <img
+              src="/assets/aistudio/RuangBareng_Education_Logo_0d6c84da.png"
+              alt="RuangBareng Belajar Bersama Lebih Bermakna"
+              className="logo-brand-img h-10 sm:h-11 w-auto object-contain"
+              referrerPolicy="no-referrer"
+            />
           </button>
 
           <nav className="hidden md:flex items-center gap-1">
@@ -694,14 +810,7 @@ export default function App() {
           </nav>
         </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setIsPythonModalOpen(true)}
-            className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-light-surface-low hover:bg-light-surface-high border border-light-outline-variant font-mono text-xs font-semibold text-light-on-surface cursor-pointer"
-          >
-            <span>🐍</span> Arsitektur Python
-          </button>
+        <div className="flex items-center gap-2.5">
 
           {/* Mode Badge Switcher */}
           <button
@@ -722,7 +831,94 @@ export default function App() {
             </span>
           </button>
 
-          {/* User Avatar Pill */}
+          {/* Notification Center Trigger */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setIsNotifOpen((prev) => !prev)}
+              aria-label="Pusat Notifikasi"
+              className="relative px-3 py-1.5 rounded-lg bg-light-surface-low hover:bg-light-surface-high border border-light-outline-variant text-xs font-label font-semibold text-light-on-surface transition-colors cursor-pointer"
+            >
+              <span>Notifikasi</span>
+              {notifications.filter((n) => !n.isRead).length > 0 && (
+                <span className="ml-1.5 px-1.5 py-0.5 rounded-xs bg-light-secondary text-white font-mono text-[10px] font-bold tabular-nums">
+                  {notifications.filter((n) => !n.isRead).length}
+                </span>
+              )}
+            </button>
+
+            {isNotifOpen && (
+              <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-light-surface-lowest border border-light-outline-variant rounded-2xl shadow-xl p-4 z-50 animate-modal-spring">
+                <div className="flex items-center justify-between pb-3 border-b border-light-surface-high">
+                  <div>
+                    <span className="font-headline font-bold text-sm text-light-on-surface block">
+                      Pusat Notifikasi Akademik
+                    </span>
+                    <span className="font-mono text-[11px] text-light-on-surface-variant">
+                      Update sesi, partner &amp; review materi
+                    </span>
+                  </div>
+                  {notifications.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleMarkNotificationsRead}
+                      className="text-xs font-semibold text-light-primary hover:underline cursor-pointer"
+                    >
+                      Tandai dibaca
+                    </button>
+                  )}
+                </div>
+
+                {notifications.length === 0 ? (
+                  <div className="py-6 text-center">
+                    <p className="font-headline font-semibold text-xs text-light-on-surface mb-1">
+                      Belum Ada Notifikasi Baru
+                    </p>
+                    <p className="text-xs text-light-on-surface-variant">
+                      Notifikasi saat teman bergabung ke sesi atau jadwal belajar terdekat akan tampil di sini.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="max-h-72 overflow-y-auto divide-y divide-light-surface-high mt-2">
+                    {notifications.map((n) => (
+                      <div
+                        key={n.id}
+                        className={`py-2.5 px-2 rounded-lg transition-colors ${
+                          n.isRead ? 'opacity-75' : 'bg-light-primary-container/30'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-headline font-bold text-xs text-light-on-surface">
+                            {n.title}
+                          </span>
+                          <span className="font-mono text-[10px] text-light-on-surface-variant shrink-0">
+                            {n.createdAt}
+                          </span>
+                        </div>
+                        <p className="text-xs text-light-on-surface-variant mt-0.5 leading-relaxed">
+                          {n.message}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Edit Profile Quick Trigger */}
+          <button
+            type="button"
+            onClick={() => {
+              setIsFirstTimeOnboarding(false);
+              setIsOnboardingModalOpen(true);
+            }}
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-light-surface-low hover:bg-light-surface-high border border-light-outline-variant text-xs font-label font-semibold text-light-on-surface transition-colors cursor-pointer"
+          >
+            Edit Profil
+          </button>
+
+          {/* User Avatar Button */}
           <button
             type="button"
             onClick={() => navigate('/profil')}
@@ -750,100 +946,211 @@ export default function App() {
   );
 
   // ============================================================================
-  // PAGE A: HALAMAN LOGIN (/login)
+  // PAGE A: HALAMAN LOGIN (/login) — Section 22.1 Premium Hero & Google Sign-In
   // ============================================================================
   const renderLoginPage = () => (
     <div className="min-h-screen flex flex-col lg:flex-row bg-light-surface">
-      {/* Left Brand Column (58%) */}
+      {/* Left Brand & Interactive Academic Showcase Column (58%) */}
       <section className="lg:w-[58%] bg-light-primary text-light-on-primary p-8 sm:p-12 lg:p-16 flex flex-col justify-between relative overflow-hidden">
         <div
-          className="absolute inset-0 opacity-[0.06] pointer-events-none"
+          className="absolute inset-0 opacity-[0.07] pointer-events-none"
           style={{
             backgroundImage:
               'radial-gradient(#FFFFFF 1.5px, transparent 1.5px)',
             backgroundSize: '24px 24px',
           }}
         ></div>
-        <div className="absolute -bottom-24 -left-24 w-96 h-96 rounded-full bg-light-secondary opacity-20 blur-3xl pointer-events-none"></div>
+        <div className="absolute -bottom-24 -left-24 w-96 h-96 rounded-full bg-light-secondary opacity-20 blur-3xl pointer-events-none animate-breathe"></div>
+        <div className="absolute -top-24 right-12 w-80 h-80 rounded-full bg-blue-400 opacity-15 blur-3xl pointer-events-none animate-breathe"></div>
 
-        {/* Top Identity Bar */}
-        <div className="relative z-10 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white text-light-primary flex items-center justify-center font-display font-bold text-xl shadow-sm">
-              R
-            </div>
-            <div>
-              <span className="font-display font-bold text-xl tracking-tight block leading-none">
-                RuangBareng
-              </span>
-              <span className="font-mono text-xs text-light-primary-container">
-                Fasilkom UI • Kolaborasi Belajar
-              </span>
-            </div>
+        {/* Top Identity Bar: Animated RuangBareng Education Logo */}
+        <div className="relative z-10 flex items-center justify-between gap-4">
+          <div className="logo-brand-shell inline-flex items-center bg-white px-3.5 py-1.5 rounded-2xl">
+            <img
+              src="/assets/aistudio/RuangBareng_Education_Logo_0d6c84da.png"
+              alt="RuangBareng Belajar Bersama Lebih Bermakna"
+              className="logo-brand-img h-11 sm:h-13 w-auto object-contain"
+              referrerPolicy="no-referrer"
+            />
+          </div>
+
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/10 border border-white/15 font-mono text-xs text-light-primary-container tabular-nums">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span>
+            <span>{sessions.filter((s) => s.status === 'aktif').length} Sesi Live</span>
           </div>
         </div>
 
-        {/* Center Editorial Headline */}
-        <div className="relative z-10 my-12 lg:my-0 max-w-xl animate-entrance">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-light-secondary text-white font-label text-xs font-semibold uppercase tracking-wider mb-5">
-            Eksklusif Mahasiswa Fasilkom UI
+        {/* Center Abstracted Hero & Interactive Visual Cards (Section 22.1) */}
+        <div className="relative z-10 my-10 lg:my-6 max-w-2xl">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-white/12 border border-white/15 text-white font-mono text-xs font-semibold tracking-wide mb-4 animate-entrance">
+            <img
+              src="/assets/aistudio/logo_a3dba2ce.png"
+              alt=""
+              className="w-4 h-4 object-contain"
+              referrerPolicy="no-referrer"
+            />
+            <span>FASILKOM UI • RUANG KOLABORASI</span>
           </div>
-          <h1 className="font-display font-bold text-3xl sm:text-4xl lg:text-[42px] leading-[1.15] tracking-tight mb-5">
-            Belajar bareng teman Fasilkom, online maupun di kampus.
+          <h1
+            className="font-display font-bold text-3xl sm:text-4xl lg:text-[44px] leading-[1.12] tracking-tight mb-3 animate-entrance delay-1"
+            style={{ textWrap: 'balance' }}
+          >
+            Belajar Bareng, Lebih Bermakna.
           </h1>
-          <p className="font-body text-base sm:text-lg text-light-primary-container/90 leading-relaxed mb-8">
-            Temukan partner belajar untuk persiapan kuis, praktikum, Tugas Pemrograman (TP), hingga UTS/UAS. Pilih lokasi belajar di Gedbar, Gedbarbar, Perpus, atau ruang virtual.
+          <p className="font-body text-base text-light-primary-container/90 leading-relaxed mb-7 max-w-xl animate-entrance delay-2">
+            Ruang belajar kolaboratif mahasiswa Ilmu Komputer, Sistem Informasi, dan Kecerdasan Buatan Fasilkom UI, daring maupun tatap muka di kampus.
           </p>
 
-          {/* Feature Highlights */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-            <div className="p-4 rounded-xl bg-white/10 border border-white/15 backdrop-blur-xs">
-              <div className="font-mono text-xs text-light-primary-container mb-1">
-                01 / MATKUL
+          {/* Abstracted Floating Interactive Canvas (Linear / Raycast inspired visual widgets) */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5 animate-entrance delay-3">
+            {/* Widget 1: Collaborative Prodi Nodes + Animated SVG Connection */}
+            <div className="sm:col-span-7 rounded-2xl bg-white/10 border border-white/15 p-4 backdrop-blur-xs flex items-center justify-between gap-3 animate-float-card">
+              <div className="flex items-center gap-3">
+                <div className="flex -space-x-2">
+                  <div className="w-9 h-9 rounded-full bg-white text-light-primary font-display font-bold text-xs flex items-center justify-center ring-2 ring-light-primary">
+                    IK
+                  </div>
+                  <div className="w-9 h-9 rounded-full bg-light-secondary text-white font-display font-bold text-xs flex items-center justify-center ring-2 ring-light-primary">
+                    SI
+                  </div>
+                  <div className="w-9 h-9 rounded-full bg-emerald-600 text-white font-display font-bold text-xs flex items-center justify-center ring-2 ring-light-primary">
+                    AI
+                  </div>
+                </div>
+                <div>
+                  <div className="font-headline font-bold text-sm text-white">
+                    IK · SI · AI
+                  </div>
+                  <div className="font-mono text-[11px] text-light-primary-container">
+                    Peer Study &amp; Pair Programming
+                  </div>
+                </div>
               </div>
-              <div className="font-headline font-semibold text-sm">
-                Terintegrasi Kurikulum SI, Ilkom & AI
-              </div>
+
+              <svg
+                className="w-24 h-10 shrink-0"
+                viewBox="0 0 120 44"
+                fill="none"
+                aria-hidden="true"
+              >
+                <line
+                  x1="16"
+                  y1="24"
+                  x2="60"
+                  y2="12"
+                  stroke="#E8EEFF"
+                  strokeWidth="1.5"
+                  className="animate-connection-line"
+                />
+                <line
+                  x1="60"
+                  y1="12"
+                  x2="104"
+                  y2="26"
+                  stroke="#E8EEFF"
+                  strokeWidth="1.5"
+                  className="animate-connection-line"
+                />
+                <circle cx="16" cy="24" r="5.5" fill="#FFFFFF" />
+                <circle cx="60" cy="12" r="6.5" fill="#C8001A" />
+                <circle cx="104" cy="26" r="5.5" fill="#10B981" />
+              </svg>
             </div>
-            <div className="p-4 rounded-xl bg-white/10 border border-white/15 backdrop-blur-xs">
-              <div className="font-mono text-xs text-light-primary-container mb-1">
-                02 / FLEKSIBEL
+
+            {/* Widget 2: Live Synced Pomodoro Ring Preview */}
+            <div className="sm:col-span-5 rounded-2xl bg-white/10 border border-white/15 p-4 backdrop-blur-xs flex items-center justify-between gap-3 animate-float-card-delayed">
+              <div>
+                <span className="font-mono text-[10px] uppercase tracking-wider text-light-primary-container block">
+                  POMODORO SINKRON
+                </span>
+                <span className="font-mono font-bold text-xl text-white tabular-nums">
+                  25:00
+                </span>
+                <span className="font-mono text-[11px] text-emerald-300 block">
+                  ● Fokus Bersama
+                </span>
               </div>
-              <div className="font-headline font-semibold text-sm">
-                Mode Online (Meet/Zoom) & Offline Fasilkom
-              </div>
+              <svg className="w-12 h-12 -rotate-90 shrink-0" viewBox="0 0 44 44">
+                <circle
+                  cx="22"
+                  cy="22"
+                  r="18"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.18)"
+                  strokeWidth="4"
+                />
+                <circle
+                  cx="22"
+                  cy="22"
+                  r="18"
+                  fill="none"
+                  stroke="#C8001A"
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                  strokeDasharray="113"
+                  strokeDashoffset="28"
+                />
+              </svg>
             </div>
-            <div className="p-4 rounded-xl bg-white/10 border border-white/15 backdrop-blur-xs">
-              <div className="font-mono text-xs text-light-primary-container mb-1">
-                03 / VIBES
+
+            {/* Widget 3: Abstracted Campus Spots & Modes Strip */}
+            <div className="sm:col-span-12 rounded-2xl bg-white/8 border border-white/15 px-4 py-3 backdrop-blur-xs flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {['Gedbar', 'Gedbarbar', 'Gedlam', 'Perpus UI', 'Google Meet'].map(
+                  (spot) => (
+                    <span
+                      key={spot}
+                      className="px-2.5 py-1 rounded-lg bg-white/12 font-mono text-[11px] text-white font-medium"
+                    >
+                      {spot}
+                    </span>
+                  )
+                )}
               </div>
-              <div className="font-headline font-semibold text-sm">
-                Sesuaikan Gaya: Diskusi, Tenang, atau Musik
-              </div>
+              <span className="font-mono text-[11px] text-light-primary-container">
+                Online &amp; Tatap Muka
+              </span>
             </div>
           </div>
         </div>
 
         {/* Bottom Footer Note */}
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 pt-6 border-t border-white/15 text-xs text-light-primary-container/80">
-          <span>Fakultas Ilmu Komputer Universitas Indonesia</span>
-          <span className="font-mono">Akses Terverifikasi @ui.ac.id</span>
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 pt-5 border-t border-white/15 text-xs text-light-primary-container/85">
+          <div className="flex items-center gap-2">
+            <img
+              src="/assets/aistudio/logo_a3dba2ce.png"
+              alt="Makara Fasilkom UI"
+              className="w-4 h-4 object-contain"
+              referrerPolicy="no-referrer"
+            />
+            <span>Fakultas Ilmu Komputer Universitas Indonesia</span>
+          </div>
+          <span className="font-mono">@ui.ac.id</span>
         </div>
       </section>
 
-      {/* Right Login Card Column (42%) */}
+      {/* Right Login Card Column (42%) — Abstracted, Clean Google OAuth Sign-In */}
       <section className="lg:w-[42%] flex items-center justify-center p-6 sm:p-12 lg:p-16 bg-light-surface">
         <div className="w-full max-w-[420px] animate-entrance delay-1">
-          <div className="bg-light-surface-lowest border border-light-outline-variant rounded-2xl p-7 sm:p-8 shadow-xs">
-            <div className="mb-6">
-              <span className="font-mono text-xs font-semibold uppercase tracking-wider text-light-primary block mb-1.5">
-                AUTENTIKASI MAHASISWA
-              </span>
+          <div className="bg-light-surface-lowest border border-light-outline-variant rounded-2xl p-7 sm:p-9 shadow-sm">
+            {/* Animated Logo Showcase Header with Orbital Accent */}
+            <div className="mb-6 pb-5 border-b border-light-surface-high flex flex-col items-center justify-center relative">
+              <div className="logo-brand-shell rounded-2xl bg-white px-4 py-2.5 border border-light-surface-high flex items-center justify-center">
+                <img
+                  src="/assets/aistudio/RuangBareng_Education_Logo_0d6c84da.png"
+                  alt="Logo RuangBareng Belajar Bersama Lebih Bermakna"
+                  className="logo-brand-img h-16 sm:h-20 w-auto object-contain"
+                  referrerPolicy="no-referrer"
+                />
+              </div>
+            </div>
+
+            <div className="mb-6 text-center">
               <h2 className="font-headline font-bold text-2xl text-light-on-surface tracking-tight">
                 Masuk ke RuangBareng
               </h2>
-              <p className="font-body text-sm text-light-on-surface-variant mt-1.5 leading-relaxed">
-                Gunakan akun Google Universitas Indonesia kamu untuk mengakses jadwal dan membuat sesi belajar.
+              <p className="font-body text-sm text-light-on-surface-variant mt-1">
+                Gunakan akun Google <span className="font-mono font-semibold text-light-primary">@ui.ac.id</span> untuk mulai berkolaborasi.
               </p>
             </div>
 
@@ -856,65 +1163,45 @@ export default function App() {
               </div>
             )}
 
-            {/* Primary Google OAuth Button */}
+            {/* Primary Google OAuth Button with Official 4-Color Google Logo */}
             <button
               type="button"
               onClick={handleGoogleOAuthPopupLogin}
-              className="w-full py-3 px-4 rounded-xl bg-light-primary hover:bg-light-on-primary-container text-white font-label font-semibold text-sm flex items-center justify-center gap-3 transition-colors shadow-xs cursor-pointer mb-4"
+              className="w-full py-3.5 px-5 rounded-xl bg-light-primary hover:bg-light-on-primary-container text-white font-label font-semibold text-sm flex items-center justify-center gap-3.5 transition-all cursor-pointer btn-magnetic shadow-sm"
             >
-              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-                <path
-                  fill="#FFFFFF"
-                  d="M21.35 11.1h-9.17v2.73h6.51c-.33 1.81-1.5 3.34-3.2 4.37v3.62h5.18c3.03-2.79 4.78-6.9 4.78-11.72 0-.8-.08-1.57-.23-2.3z"
-                />
-                <path
-                  fill="#DCE4FF"
-                  d="M12.18 22c4.32 0 7.95-1.43 10.6-3.88l-5.18-3.62c-1.43.96-3.26 1.53-5.42 1.53-4.17 0-7.7-2.81-8.96-6.59H-2.1v3.74C.54 18.42 5.94 22 12.18 22z"
-                />
-              </svg>
-              <span>Masuk dengan Google (@ui.ac.id)</span>
+              <span className="w-7 h-7 rounded-lg bg-white flex items-center justify-center shrink-0 shadow-2xs">
+                <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#4285F4"
+                    d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v2.98h3.86c2.26-2.09 3.56-5.17 3.56-8.8z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-2.98c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.27 14.31c-.25-.72-.38-1.49-.38-2.31s.14-1.59.38-2.31V6.6H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.4l3.98-3.09z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.6l3.98 3.09c.95-2.85 3.6-4.94 6.73-4.94z"
+                  />
+                </svg>
+              </span>
+              <span className="whitespace-nowrap">Masuk dengan Google (@ui.ac.id)</span>
             </button>
 
-            {/* Instant Email Domain Verifier Form (For quick testing of @ui.ac.id vs non-@ui.ac.id rejection) */}
-            <form
-              onSubmit={handleSimulatedUiLogin}
-              className="pt-4 border-t border-light-surface-high space-y-3"
-            >
-              <label className="block font-label font-semibold text-xs text-light-on-surface">
-                Verifikasi Cepat Email SSO / Google UI
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="email"
-                  value={loginEmailInput}
-                  onChange={(e) => setLoginEmailInput(e.target.value)}
-                  placeholder="nama.mahasiswa@ui.ac.id"
-                  className="flex-1 px-3.5 py-2.5 rounded-lg bg-light-surface border border-light-outline-variant font-mono text-xs text-light-on-surface focus:outline-hidden focus:border-light-primary"
-                />
-                <button
-                  type="submit"
-                  className="px-4 py-2.5 rounded-lg bg-light-surface-low hover:bg-light-surface-high border border-light-outline-variant font-label font-semibold text-xs text-light-on-surface transition-colors cursor-pointer shrink-0"
-                >
-                  Masuk
-                </button>
-              </div>
-            </form>
-
-            {/* Domain Notice Box */}
-            <div className="mt-5 p-3.5 rounded-xl bg-light-primary-container/50 border border-light-primary/15 flex items-start gap-3">
-              <div className="w-5 h-5 rounded-full bg-light-primary text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
-                ✓
-              </div>
-              <div className="text-xs text-light-on-primary-container leading-relaxed">
-                <span className="font-semibold block mb-0.5">
-                  Whitelist Mahasiswa Fasilkom UI Aktif
-                </span>
-                Seluruh daftar email mahasiswa Fasilkom UI{' '}
-                <code className="font-mono font-semibold bg-white/80 px-1.5 py-0.5 rounded-xs">
-                  @ui.ac.id
-                </code>{' '}
-                yang didaftarkan telah terotorisasi di Firebase Authentication &amp; Firestore.
-              </div>
+            {/* Minimal Abstracted Step Strip */}
+            <div className="mt-6 pt-5 border-t border-light-surface-high flex items-center justify-between text-xs font-mono text-light-on-surface-variant">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-light-primary">
+                <span className="w-2 h-2 rounded-full bg-light-primary"></span>
+                1. Google SSO
+              </span>
+              <span className="w-1 h-1 rounded-full bg-light-outline-variant"></span>
+              <span>2. Profil Prodi</span>
+              <span className="w-1 h-1 rounded-full bg-light-outline-variant"></span>
+              <span>3. Ruang Sesi</span>
             </div>
           </div>
         </div>
@@ -929,13 +1216,13 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-light-surface">
       <header className="bg-light-surface-lowest border-b border-light-outline-variant">
         <div className="max-w-[1040px] mx-auto px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-light-primary flex items-center justify-center text-white font-display font-bold text-base">
-              R
-            </div>
-            <span className="font-display font-bold text-lg tracking-tight text-light-on-surface">
-              RuangBareng
-            </span>
+          <div className="logo-brand-shell flex items-center rounded-xl bg-white px-3 py-1 border border-light-surface-high">
+            <img
+              src="/assets/aistudio/RuangBareng_Education_Logo_0d6c84da.png"
+              alt="RuangBareng Belajar Bersama Lebih Bermakna"
+              className="logo-brand-img h-10 sm:h-11 w-auto object-contain"
+              referrerPolicy="no-referrer"
+            />
           </div>
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-1 rounded-md bg-semantic-success-container text-semantic-on-success-container font-mono text-xs font-medium">
@@ -946,54 +1233,45 @@ export default function App() {
       </header>
 
       <main className="flex-1 flex items-center justify-center px-6 py-12">
-        <div className="w-full max-w-[840px] animate-entrance">
-          <div className="text-center max-w-xl mx-auto mb-10">
-            <span className="font-mono text-xs font-semibold uppercase tracking-wider text-light-primary block mb-2">
-              LANGKAH 1 DARI 1 • PREFERENSI BELAJAR
-            </span>
-            <h1 className="font-display font-bold text-3xl sm:text-4xl text-light-on-surface tracking-tight mb-3">
-              Pilih Mode Belajar Hari Ini
+        <div className="w-full max-w-[800px] animate-entrance">
+          <div className="text-center max-w-lg mx-auto mb-9">
+            <h1 className="font-display font-bold text-3xl sm:text-4xl text-light-on-surface tracking-tight mb-2">
+              Pilih Mode Belajar
             </h1>
-            <p className="font-body text-base text-light-on-surface-variant">
-              Halo,{' '}
-              <span className="font-semibold text-light-on-surface">
-                {user.nama}
-              </span>
-              ! Kamu ingin belajar bareng secara daring atau ketemu langsung di area Fasilkom UI?
+            <p className="font-body text-sm sm:text-base text-light-on-surface-variant">
+              Halo, <span className="font-semibold text-light-on-surface">{user.nama}</span>. Sesuaikan ruang belajarmu hari ini.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Option 1: ONLINE */}
             <div
               onClick={() => handleSelectMode('online')}
               className="card-interactive bg-light-surface-lowest border-2 border-light-outline-variant hover:border-light-primary rounded-2xl p-7 flex flex-col justify-between text-left cursor-pointer group"
             >
               <div>
-                <div className="flex items-center justify-between mb-6">
-                  <div className="w-12 h-12 rounded-xl bg-light-primary-container text-light-primary flex items-center justify-center font-bold text-xl">
+                <div className="flex items-center justify-between mb-5">
+                  <div className="w-11 h-11 rounded-xl bg-light-primary-container text-light-primary flex items-center justify-center font-bold text-lg">
                     💻
                   </div>
-                  <span className="px-3 py-1 rounded-md bg-light-primary-container text-light-on-primary-container font-label text-xs font-semibold">
-                    Fleksibel & Daring
+                  <span className="px-2.5 py-1 rounded-md bg-light-primary-container text-light-on-primary-container font-mono text-xs font-semibold">
+                    Google Meet · Zoom · Discord
                   </span>
                 </div>
-                <h2 className="font-headline font-bold text-2xl text-light-on-surface mb-2 group-hover:text-light-primary transition-colors">
+                <h2 className="font-headline font-bold text-2xl text-light-on-surface mb-1.5 group-hover:text-light-primary transition-colors">
                   Mode Online
                 </h2>
-                <p className="font-body text-sm text-light-on-surface-variant leading-relaxed mb-6">
-                  Belajar bersama lewat Google Meet, Zoom, atau Discord. Cocok untuk sesi malam, pengerjaan TP dari kos/rumah, atau diskusi screen-sharing.
+                <p className="font-body text-sm text-light-on-surface-variant leading-relaxed mb-5">
+                  Kolaborasi daring untuk pengerjaan TP, review kuis, dan diskusi screen-sharing.
                 </p>
               </div>
-              <div>
-                <div className="pt-4 border-t border-light-surface-high flex items-center justify-between">
-                  <span className="font-mono text-xs text-light-on-surface-variant">
-                    Lokasi: Tautan Meet / Zoom
-                  </span>
-                  <span className="font-label font-semibold text-sm text-light-primary inline-flex items-center gap-1">
-                    Pilih Online →
-                  </span>
-                </div>
+              <div className="pt-4 border-t border-light-surface-high flex items-center justify-between">
+                <span className="font-mono text-xs text-light-on-surface-variant">
+                  Ruang Virtual
+                </span>
+                <span className="font-label font-semibold text-sm text-light-primary">
+                  Pilih Online
+                </span>
               </div>
             </div>
 
@@ -1003,37 +1281,31 @@ export default function App() {
               className="card-interactive bg-light-surface-lowest border-2 border-light-primary rounded-2xl p-7 flex flex-col justify-between text-left cursor-pointer group relative"
             >
               <div>
-                <div className="flex items-center justify-between mb-6">
-                  <div className="w-12 h-12 rounded-xl bg-light-secondary-container text-light-secondary flex items-center justify-center font-bold text-xl">
+                <div className="flex items-center justify-between mb-5">
+                  <div className="w-11 h-11 rounded-xl bg-light-secondary-container text-light-secondary flex items-center justify-center font-bold text-lg">
                     🏛️
                   </div>
-                  <span className="px-3 py-1 rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-xs font-semibold">
-                    Tatap Muka di Kampus
+                  <span className="px-2.5 py-1 rounded-md bg-light-secondary-container text-light-on-secondary-container font-mono text-xs font-semibold">
+                    Gedbar · Gedbarbar · Perpus
                   </span>
                 </div>
-                <h2 className="font-headline font-bold text-2xl text-light-on-surface mb-2 group-hover:text-light-secondary transition-colors">
+                <h2 className="font-headline font-bold text-2xl text-light-on-surface mb-1.5 group-hover:text-light-secondary transition-colors">
                   Mode Offline
                 </h2>
-                <p className="font-body text-sm text-light-on-surface-variant leading-relaxed mb-6">
-                  Ketemu langsung di lingkungan Fasilkom UI (Gedbarbar, Gedbar, Gedlam, Perpus, atau area kantin) maupun lokasi belajar sekitar Depok dengan titik Google Maps.
+                <p className="font-body text-sm text-light-on-surface-variant leading-relaxed mb-5">
+                  Tatap muka langsung di spot kampus Fasilkom UI dengan indikator kepadatan live.
                 </p>
               </div>
-              <div>
-                <div className="pt-4 border-t border-light-surface-high flex items-center justify-between">
-                  <span className="font-mono text-xs text-light-on-surface-variant">
-                    Lokasi: Gedbarbar / Gedbar / Gedlam
-                  </span>
-                  <span className="font-label font-semibold text-sm text-light-secondary inline-flex items-center gap-1">
-                    Pilih Offline →
-                  </span>
-                </div>
+              <div className="pt-4 border-t border-light-surface-high flex items-center justify-between">
+                <span className="font-mono text-xs text-light-on-surface-variant">
+                  Kampus Fasilkom UI
+                </span>
+                <span className="font-label font-semibold text-sm text-light-secondary">
+                  Pilih Offline
+                </span>
               </div>
             </div>
           </div>
-
-          <p className="text-center text-xs text-light-on-surface-variant">
-            Tenang, kamu bisa mengganti filter mode belajar kapan saja melalui menu navigasi di Dashboard.
-          </p>
         </div>
       </main>
     </div>
@@ -1131,23 +1403,54 @@ export default function App() {
 
           {/* Summary Metrics & Quick Focus Now Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8 animate-entrance delay-1">
-            <div className="bg-light-surface-lowest border border-light-outline-variant rounded-xl p-5">
-              <div className="flex items-center justify-between mb-1">
-                <span className="font-label text-xs font-medium text-light-on-surface-variant">
-                  Study Streak &amp; Jam
-                </span>
-                <span className="px-2 py-0.5 rounded-md bg-light-secondary-container text-light-on-secondary-container font-mono text-[11px] font-bold">
-                  🔥 {user.streak_hari} Hari
-                </span>
+            <div className="bg-light-surface-lowest border border-light-outline-variant rounded-xl p-5 flex items-center justify-between gap-3">
+              <div className="flex-1">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="font-label text-xs font-medium text-light-on-surface-variant">
+                    Study Streak &amp; Jam
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-light-secondary-container text-light-on-secondary-container font-mono text-[11px] font-bold">
+                    🔥 {user.streak_hari} Hari
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-2 mt-1">
+                  <span className="font-display font-bold text-3xl text-light-on-surface tabular-nums">
+                    {user.total_jam_belajar}
+                  </span>
+                  <span className="text-xs text-light-on-surface-variant font-medium">
+                    jam fokus
+                  </span>
+                </div>
+                <div className="mt-2.5 h-1.5 w-full rounded-full bg-light-surface-high overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-light-primary transition-all duration-300"
+                    style={{
+                      width: `${Math.min(100, Math.max(12, user.total_jam_belajar * 10))}%`,
+                    }}
+                  ></div>
+                </div>
               </div>
-              <div className="flex items-baseline gap-2 mt-1">
-                <span className="font-display font-bold text-3xl text-light-on-surface">
-                  {user.total_jam_belajar}
-                </span>
-                <span className="text-xs text-light-on-surface-variant font-medium">
-                  jam fokus minggu ini
-                </span>
-              </div>
+              <svg className="w-12 h-12 -rotate-90 shrink-0" viewBox="0 0 44 44" aria-hidden="true">
+                <circle
+                  cx="22"
+                  cy="22"
+                  r="18"
+                  fill="none"
+                  stroke="#E8EEFF"
+                  strokeWidth="4"
+                />
+                <circle
+                  cx="22"
+                  cy="22"
+                  r="18"
+                  fill="none"
+                  stroke="#C8001A"
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                  strokeDasharray="113"
+                  strokeDashoffset={Math.max(15, 113 - (Math.min(7, user.streak_hari || 1) / 7) * 113)}
+                />
+              </svg>
             </div>
 
             <div className="bg-light-surface-lowest border border-light-outline-variant rounded-xl p-5">
@@ -1155,7 +1458,7 @@ export default function App() {
                 Sesi yang Saya Buat
               </span>
               <div className="flex items-baseline justify-between mt-2">
-                <span className="font-display font-bold text-3xl text-light-on-surface">
+                <span className="font-display font-bold text-3xl text-light-on-surface tabular-nums">
                   {myCreatedSessionIds.length}
                 </span>
                 <span className="px-2 py-0.5 rounded-md bg-light-primary-container text-light-on-primary-container font-mono text-xs font-medium">
@@ -1169,7 +1472,7 @@ export default function App() {
                 Sesi yang Saya Ikuti
               </span>
               <div className="flex items-baseline justify-between mt-2">
-                <span className="font-display font-bold text-3xl text-light-on-surface">
+                <span className="font-display font-bold text-3xl text-light-on-surface tabular-nums">
                   {joinedSessionIds.length}
                 </span>
                 <span className="px-2 py-0.5 rounded-md bg-semantic-success-container text-semantic-on-success-container font-mono text-xs font-medium">
@@ -1202,7 +1505,7 @@ export default function App() {
                 onClick={handleDropInFocusNow}
                 className="w-full py-1.5 px-3 rounded-lg bg-light-primary text-white font-label font-semibold text-xs hover:bg-light-on-primary-container transition-colors text-center cursor-pointer"
               >
-                Masuk Ruang Hening →
+                Masuk Ruang Hening
               </button>
             </div>
           </div>
@@ -1223,7 +1526,7 @@ export default function App() {
                 onClick={() => navigate('/profil')}
                 className="font-label font-semibold text-xs text-light-primary hover:underline cursor-pointer"
               >
-                Lihat Statistik Lengkap →
+                Lihat Statistik Lengkap
               </button>
             </div>
             {courseBreakdown.length === 0 ? (
@@ -1338,7 +1641,7 @@ export default function App() {
                 onClick={() => navigate('/sesi-saya')}
                 className="font-label font-semibold text-xs text-light-primary hover:underline cursor-pointer"
               >
-                Lihat Semua di Sesi Saya →
+                Lihat Semua di Sesi Saya
               </button>
             </div>
 
@@ -1511,39 +1814,20 @@ export default function App() {
                 </div>
 
                 {formMode === 'offline' ? (
-                  <div>
-                    <label className="block font-label font-semibold text-xs text-light-on-surface mb-2">
-                      Pilih Spot Kampus Fasilkom UI / Titik Lokasi
-                    </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
-                      {[
-                        'Gedbarbar',
-                        'Gedbar Lt. 2',
-                        'Perpus Gedlam',
-                        'Kantin Fasilkom',
-                      ].map((spot) => (
-                        <button
-                          key={spot}
-                          type="button"
-                          onClick={() => setFormLokasiGedung(spot)}
-                          className={`py-2 px-3 rounded-lg text-xs font-semibold border cursor-pointer ${
-                            formLokasiGedung === spot
-                              ? 'bg-light-primary text-white border-light-primary'
-                              : 'bg-light-surface border-light-outline-variant text-light-on-surface'
-                          }`}
-                        >
-                          {spot}
-                        </button>
-                      ))}
-                    </div>
-                    <input
-                      type="text"
-                      value={formLokasiGedung}
-                      onChange={(e) => setFormLokasiGedung(e.target.value)}
-                      placeholder="Detail meja / ruangan atau tempel tautan Google Maps..."
-                      className="w-full px-3.5 py-2.5 rounded-lg bg-light-surface border border-light-outline-variant text-sm text-light-on-surface focus:outline-hidden focus:border-light-primary"
-                    />
-                  </div>
+                  <OfflineLocationPicker
+                    value={{
+                      lokasi: formLokasiGedung,
+                      lat: formLokasiLat,
+                      lng: formLokasiLng,
+                      mapsUrl: formLokasiMapsUrl,
+                    }}
+                    onChange={(nextLoc) => {
+                      setFormLokasiGedung(nextLoc.lokasi);
+                      setFormLokasiLat(nextLoc.lat);
+                      setFormLokasiLng(nextLoc.lng);
+                      setFormLokasiMapsUrl(nextLoc.mapsUrl);
+                    }}
+                  />
                 ) : (
                   <div>
                     <label className="block font-label font-semibold text-xs text-light-on-surface mb-2">
@@ -1817,6 +2101,21 @@ export default function App() {
                   <p className="text-xs text-light-on-surface-variant mt-2">
                     📍 {formMode === 'offline' ? formLokasiGedung : formMeetUrl}
                   </p>
+                  {formMode === 'offline' && (
+                    <a
+                      href={buildOfflineSessionMapsUrl({
+                        lokasi: formLokasiGedung,
+                        lokasiLat: formLokasiLat,
+                        lokasiLng: formLokasiLng,
+                        lokasiMapsUrl: formLokasiMapsUrl,
+                      })}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 mt-1.5 text-xs font-semibold text-light-primary hover:underline"
+                    >
+                      <span>🗺️</span> Buka Titik di Google Maps ({formLokasiLat.toFixed(4)}, {formLokasiLng.toFixed(4)}) ↗
+                    </a>
+                  )}
                   <p className="text-xs text-light-on-surface-variant mt-1">
                     🗓️ {formTanggal} • {formJamMulai} WIB ({formDurasi} menit)
                   </p>
@@ -2156,6 +2455,16 @@ export default function App() {
                         <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-light-on-surface-variant">
                           <span>👤 Host: {ses.hostNama}</span>
                           <span>📍 {ses.lokasi}</span>
+                          {ses.mode === 'offline' && (
+                            <a
+                              href={buildOfflineSessionMapsUrl(ses)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-semibold text-light-primary hover:underline"
+                            >
+                              <span>🗺️</span> Buka di Google Maps ↗
+                            </a>
+                          )}
                           <span>
                             🕒 {ses.tanggal} • {ses.jamMulai} WIB ({ses.durasiMenit}m)
                           </span>
@@ -2325,6 +2634,16 @@ export default function App() {
                         <p className="text-xs text-light-on-surface-variant mt-0.5">
                           {ses.tanggal} • {ses.jamMulai} WIB • {ses.lokasi}
                         </p>
+                        {ses.mode === 'offline' && (
+                          <a
+                            href={buildOfflineSessionMapsUrl(ses)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 mt-1 text-xs font-semibold text-light-primary hover:underline"
+                          >
+                            <span>🗺️</span> Buka Titik di Google Maps ↗
+                          </a>
+                        )}
                       </div>
                       <div className="flex items-center gap-2 pt-2 border-t border-light-outline-variant">
                         <button
@@ -2379,6 +2698,16 @@ export default function App() {
                         <p className="text-xs text-light-on-surface-variant mt-0.5">
                           {ses.tanggal} • {ses.jamMulai} WIB • {ses.lokasi}
                         </p>
+                        {ses.mode === 'offline' && (
+                          <a
+                            href={buildOfflineSessionMapsUrl(ses)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 mt-1 text-xs font-semibold text-light-primary hover:underline"
+                          >
+                            <span>🗺️</span> Buka Titik di Google Maps ↗
+                          </a>
+                        )}
                       </div>
                       <div className="flex items-center gap-2 pt-2 border-t border-light-outline-variant">
                         <button
@@ -2469,18 +2798,96 @@ export default function App() {
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={async () => {
-                await auth.signOut().catch(() => {});
-                await fetch('/auth/logout', { method: 'POST' }).catch(() => {});
-                showToast('Kamu telah keluar dari sesi akun RuangBareng.');
-                navigate('/login');
-              }}
-              className="px-4 py-2.5 rounded-xl bg-light-secondary-container hover:bg-light-secondary hover:text-white text-light-on-secondary-container font-label font-semibold text-xs transition-colors cursor-pointer self-start sm:self-center"
-            >
-              Keluar (Logout)
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsFirstTimeOnboarding(false);
+                  setIsOnboardingModalOpen(true);
+                }}
+                className="px-4 py-2.5 rounded-xl bg-light-primary hover:bg-light-on-primary-container text-white font-label font-semibold text-xs transition-colors cursor-pointer btn-magnetic"
+              >
+                Edit Profil (Nama, Jurusan &amp; Angkatan)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const exportPayload = {
+                    exportedAt: new Date().toISOString(),
+                    standard: 'UU No. 27 Tahun 2022 (Pelindungan Data Pribadi)',
+                    profil: user,
+                    sesiDibuat: myCreatedSessionIds,
+                    sesiDiikuti: joinedSessionIds,
+                    studyLogs,
+                  };
+                  const blob = new Blob([JSON.stringify(exportPayload, null, 2)], {
+                    type: 'application/json',
+                  });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `ruangbareng-data-${user.uid}.json`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                  showToast('Data pribadi akademik berhasil diekspor (JSON) sesuai UU PDP.');
+                }}
+                className="px-3.5 py-2.5 rounded-xl bg-light-surface-low hover:bg-light-surface-high border border-light-outline-variant font-label font-semibold text-xs text-light-on-surface transition-colors cursor-pointer"
+              >
+                Ekspor Data (UU PDP)
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  await auth.signOut().catch(() => {});
+                  await fetch('/auth/logout', { method: 'POST' }).catch(() => {});
+                  showToast('Kamu telah keluar dari sesi akun RuangBareng.');
+                  navigate('/login');
+                }}
+                className="px-4 py-2.5 rounded-xl bg-light-secondary-container hover:bg-light-secondary hover:text-white text-light-on-secondary-container font-label font-semibold text-xs transition-colors cursor-pointer"
+              >
+                Keluar (Logout)
+              </button>
+            </div>
+          </section>
+
+          {/* Motion Accessibility Preferences Bar (Section 22.14) */}
+          <section className="bg-light-surface-lowest border border-light-outline-variant rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-entrance">
+            <div>
+              <span className="font-mono text-xs font-semibold text-light-primary block">
+                PREFERENSI MOTION &amp; AKSESIBILITAS (WCAG 2.2 AA)
+              </span>
+              <h2 className="font-headline font-bold text-base text-light-on-surface">
+                Pengaturan Intensitas Animasi Antarmuka
+              </h2>
+              <p className="text-xs text-light-on-surface-variant">
+                Sesuaikan pengalaman motion RuangBareng untuk kenyamanan visual atau penghematan baterai perangkat.
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 p-1 bg-light-surface-low rounded-xl border border-light-outline-variant shrink-0">
+              {(
+                [
+                  { id: 'full', label: 'Penuh (60 FPS)' },
+                  { id: 'reduced', label: 'Dikurangi' },
+                  { id: 'minimal', label: 'Minimal' },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    setMotionMode(m.id);
+                    showToast(`Mode animasi diatur ke: ${m.label}`);
+                  }}
+                  className={`px-3 py-1.5 rounded-lg font-label text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    motionMode === m.id
+                      ? 'bg-light-primary text-white shadow-2xs'
+                      : 'text-light-on-surface-variant hover:text-light-on-surface'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
           </section>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-entrance delay-1">
@@ -2753,7 +3160,7 @@ export default function App() {
               onClick={() => navigate('/join-sesi')}
               className="inline-flex items-center gap-1.5 font-label text-xs font-semibold text-light-on-surface-variant hover:text-light-primary transition-colors cursor-pointer"
             >
-              ← Kembali ke Daftar Sesi
+              Kembali ke Daftar Sesi
             </button>
             <span className="font-mono text-xs text-semantic-on-success-container bg-semantic-success-container px-2.5 py-1 rounded-md font-semibold">
               ● WebSocket Live Terhubung
@@ -2821,7 +3228,7 @@ export default function App() {
                       href={
                         activeSession.mode === 'online'
                           ? activeSession.lokasi
-                          : 'https://maps.google.com/?q=Fasilkom+UI+Depok'
+                          : buildOfflineSessionMapsUrl(activeSession)
                       }
                       target="_blank"
                       rel="noopener noreferrer"
@@ -2857,6 +3264,18 @@ export default function App() {
                   </div>
                 </div>
 
+                {/* Interactive Offline Location Map & Direct Navigation Link */}
+                {activeSession.mode === 'offline' && (
+                  <div className="mt-4">
+                    <OfflineSessionMiniMap
+                      lokasi={activeSession.lokasi}
+                      lokasiLat={activeSession.lokasiLat}
+                      lokasiLng={activeSession.lokasiLng}
+                      lokasiMapsUrl={activeSession.lokasiMapsUrl}
+                    />
+                  </div>
+                )}
+
                 {/* Action Strip: Google Calendar Confirmation Modal Trigger & ICS */}
                 <div className="mt-5 pt-5 border-t border-light-surface-high flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2">
@@ -2889,40 +3308,105 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Shared Pomodoro Timer + Pair Programming Role Switcher */}
-              <div className="bg-light-primary text-white rounded-2xl p-6 shadow-xs">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div>
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+              {/* Shared Pomodoro Timer with Animated Circular SVG Progress Ring + Focus View Toggle (Section 22.5) */}
+              <div
+                className={`rounded-2xl p-6 shadow-xs transition-colors duration-300 ${
+                  syncState.pomodoroPhase === 'FOKUS (25M)'
+                    ? 'bg-light-primary text-white'
+                    : 'bg-emerald-800 text-white'
+                }`}
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 live-dot"></span>
                       <span className="font-mono text-xs uppercase tracking-wider text-light-primary-container">
-                        POMODORO BERSAMA • SIKLUS {syncState.pomodoroPhase}
+                        POMODORO BERSAMA · SIKLUS {syncState.pomodoroPhase}
                       </span>
                     </div>
-                    <h2 className="font-headline font-bold text-lg">
+                    <h2 className="font-headline font-bold text-xl">
                       Timer Fokus Sinkron Satu Ruangan
                     </h2>
-                    <p className="text-xs text-light-primary-container mt-0.5">
-                      Istirahat 5 menit otomatis setelah 25 menit fokus selesai.
+                    <p className="text-xs text-light-primary-container leading-relaxed max-w-md">
+                      Dihitung secara server-authoritative. Istirahat 5 menit dan rotasi Driver/Navigator otomatis saat siklus 25 menit selesai.
                     </p>
+                    <div className="pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsFocusViewOpen(true)}
+                        className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white font-label font-semibold text-xs transition-all cursor-pointer whitespace-nowrap"
+                      >
+                        Buka Mode Fokus Penuh (Focus View)
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-4">
-                    <div className="font-mono font-bold text-3xl sm:text-4xl tracking-tight bg-white/10 px-4 py-2 rounded-xl border border-white/15">
-                      {formatPomodoroTime(syncState.timerSeconds)}
-                    </div>
-                    <div className="flex flex-col gap-1.5">
+                  {/* Circular SVG Progress Ring + Timer Controls */}
+                  <div className="flex items-center gap-5 self-center sm:self-auto">
+                    {(() => {
+                      const totalPhaseSeconds =
+                        syncState.pomodoroPhase === 'FOKUS (25M)' ? 1500 : 300;
+                      const progressRatio = Math.max(
+                        0,
+                        Math.min(1, syncState.timerSeconds / totalPhaseSeconds)
+                      );
+                      const radius = 46;
+                      const circumference = 2 * Math.PI * radius;
+                      const strokeDashoffset = circumference * (1 - progressRatio);
+                      return (
+                        <div className="relative w-28 h-28 flex items-center justify-center shrink-0">
+                          <svg
+                            className="w-28 h-28 -rotate-90"
+                            viewBox="0 0 108 108"
+                            aria-hidden="true"
+                          >
+                            <circle
+                              cx="54"
+                              cy="54"
+                              r={radius}
+                              stroke="rgba(255,255,255,0.18)"
+                              strokeWidth="7"
+                              fill="none"
+                            />
+                            <circle
+                              cx="54"
+                              cy="54"
+                              r={radius}
+                              stroke="#FFFFFF"
+                              strokeWidth="7"
+                              strokeLinecap="round"
+                              fill="none"
+                              strokeDasharray={circumference}
+                              strokeDashoffset={strokeDashoffset}
+                              style={{
+                                transition: 'stroke-dashoffset 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
+                              }}
+                            />
+                          </svg>
+                          <div className="absolute inset-0 flex flex-col items-center justify-center">
+                            <span className="font-mono font-bold text-xl tracking-tight tabular-nums">
+                              {formatPomodoroTime(syncState.timerSeconds)}
+                            </span>
+                            <span className="font-mono text-[10px] text-light-primary-container">
+                              {syncState.timerRunning ? 'BERJALAN' : 'JEDA'}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    <div className="flex flex-col gap-2">
                       <button
                         type="button"
                         onClick={() => sendWsAction({ type: 'POMODORO_TOGGLE' })}
-                        className="px-4 py-2 rounded-lg bg-white text-light-primary font-label font-bold text-xs hover:bg-light-primary-container transition-colors cursor-pointer"
+                        className="px-4 py-2.5 rounded-xl bg-white text-light-primary font-label font-bold text-xs hover:bg-light-primary-container transition-colors cursor-pointer btn-magnetic"
                       >
                         {syncState.timerRunning ? 'Jeda' : 'Mulai'}
                       </button>
                       <button
                         type="button"
                         onClick={() => sendWsAction({ type: 'POMODORO_RESET' })}
-                        className="px-4 py-1 rounded-lg bg-white/15 text-white font-label font-semibold text-[11px] hover:bg-white/25 transition-colors cursor-pointer"
+                        className="px-4 py-1.5 rounded-xl bg-white/15 text-white font-label font-semibold text-xs hover:bg-white/25 transition-colors cursor-pointer"
                       >
                         Reset
                       </button>
@@ -2947,7 +3431,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => sendWsAction({ type: 'PAIR_SWAP' })}
-                      className="px-2 py-1 rounded-md bg-white/20 hover:bg-white/30 text-white font-mono text-xs font-bold cursor-pointer"
+                      className="px-2.5 py-1 rounded-md bg-white/20 hover:bg-white/30 text-white font-mono text-xs font-bold cursor-pointer"
                       title="Tukar Peran Driver dan Navigator"
                     >
                       ⇄ Tukar
@@ -2958,6 +3442,110 @@ export default function App() {
                   </div>
                 </div>
               </div>
+
+              {/* Focus View Immersive Modal (Section 22.5) */}
+              {isFocusViewOpen && (
+                <div
+                  className="fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-md text-white flex flex-col items-center justify-center p-6 animate-page-transition"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Mode Fokus Penuh Pomodoro"
+                >
+                  <div className="max-w-xl w-full text-center space-y-6">
+                    <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 font-mono text-xs text-light-primary-container">
+                      <span className="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span>
+                      <span>
+                        {activeSession.pesertaCount} Partner Sedang Fokus Bersama · {activeSession.courseNama}
+                      </span>
+                    </div>
+
+                    {/* Giant Circular SVG Timer */}
+                    {(() => {
+                      const totalPhaseSeconds =
+                        syncState.pomodoroPhase === 'FOKUS (25M)' ? 1500 : 300;
+                      const progressRatio = Math.max(
+                        0,
+                        Math.min(1, syncState.timerSeconds / totalPhaseSeconds)
+                      );
+                      const radius = 96;
+                      const circumference = 2 * Math.PI * radius;
+                      const strokeDashoffset = circumference * (1 - progressRatio);
+                      return (
+                        <div className="relative w-60 h-60 mx-auto flex items-center justify-center">
+                          <svg
+                            className="w-60 h-60 -rotate-90"
+                            viewBox="0 0 220 220"
+                            aria-hidden="true"
+                          >
+                            <circle
+                              cx="110"
+                              cy="110"
+                              r={radius}
+                              stroke="rgba(255,255,255,0.12)"
+                              strokeWidth="10"
+                              fill="none"
+                            />
+                            <circle
+                              cx="110"
+                              cy="110"
+                              r={radius}
+                              stroke={
+                                syncState.pomodoroPhase === 'FOKUS (25M)'
+                                  ? '#38BDF8'
+                                  : '#34D399'
+                              }
+                              strokeWidth="10"
+                              strokeLinecap="round"
+                              fill="none"
+                              strokeDasharray={circumference}
+                              strokeDashoffset={strokeDashoffset}
+                              style={{
+                                transition: 'stroke-dashoffset 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
+                              }}
+                            />
+                          </svg>
+                          <div className="absolute inset-0 flex flex-col items-center justify-center">
+                            <span className="font-mono text-xs uppercase tracking-widest text-slate-300 mb-1">
+                              {syncState.pomodoroPhase}
+                            </span>
+                            <span className="font-mono font-bold text-5xl tracking-tight tabular-nums">
+                              {formatPomodoroTime(syncState.timerSeconds)}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {/* Active Study Goal Preview */}
+                    <div className="p-4 rounded-2xl bg-white/8 border border-white/15 max-w-md mx-auto">
+                      <div className="font-mono text-[11px] uppercase tracking-wider text-slate-300 mb-1">
+                        TARGET BELAJAR SESI INI ({doneGoalCount}/{sessionGoals.length} SELESAI)
+                      </div>
+                      <p className="font-body text-sm text-white">
+                        {sessionGoals.find((g) => !g.isDone)?.teksTarget ||
+                          `Fokus menyelesaikan materi ${activeSession.courseNama}`}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => sendWsAction({ type: 'POMODORO_TOGGLE' })}
+                        className="px-6 py-3 rounded-xl bg-white text-light-primary font-label font-bold text-sm cursor-pointer btn-magnetic"
+                      >
+                        {syncState.timerRunning ? 'Jeda Timer' : 'Mulai Fokus'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsFocusViewOpen(false)}
+                        className="px-6 py-3 rounded-xl bg-white/15 hover:bg-white/25 text-white font-label font-semibold text-sm cursor-pointer"
+                      >
+                        Keluar dari Focus View
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Micro-Goals Check-in */}
               <div className="bg-light-surface-lowest border border-light-outline-variant rounded-2xl p-6">
@@ -3205,7 +3793,7 @@ export default function App() {
                       onClick={() => sendWsAction({ type: 'FEYNMAN_ADVANCE' })}
                       className="w-full py-1.5 rounded-lg bg-light-surface-low hover:bg-light-surface-high text-[11px] font-semibold text-light-on-surface-variant cursor-pointer"
                     >
-                      Lanjut ke Giliran Berikutnya →
+                      Lanjut ke Giliran Berikutnya
                     </button>
                   </div>
                 </div>
@@ -3389,7 +3977,27 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen font-body text-light-on-surface bg-light-surface">
+    <div
+      data-motion={motionMode}
+      className="min-h-screen font-body text-light-on-surface bg-light-surface"
+    >
+      {gmpQuotaExceeded && (
+        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+          <span>
+            Google Maps Platform quota reached. If you are the app owner, visit{' '}
+            <a
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold text-amber-950 hover:text-amber-800"
+            >
+              maps developer site
+            </a>{' '}
+            for instructions to update your account.
+          </span>
+        </div>
+      )}
+
       {/* Toast Notification Banner */}
       {toastMessage && (
         <div className="fixed bottom-5 right-5 z-50 max-w-md bg-light-primary text-white px-4 py-3 rounded-xl shadow-lg border border-white/15 flex items-center justify-between gap-3 animate-entrance">
@@ -3407,7 +4015,7 @@ export default function App() {
       {/* Mandatory Google Workspace Calendar Confirmation Modal */}
       {calendarConfirmSession && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-light-outline-variant rounded-2xl max-w-md w-full p-6 shadow-xl">
+          <div className="bg-white border border-light-outline-variant rounded-2xl max-w-md w-full p-6 shadow-xl animate-modal-spring">
             <span className="font-mono text-xs font-semibold text-light-primary uppercase block mb-1">
               KONFIRMASI GOOGLE CALENDAR
             </span>
@@ -3460,21 +4068,38 @@ export default function App() {
         </div>
       )}
 
+      {/* Onboarding & Edit Profile Modal (Nama, Jurusan, Angkatan) */}
+      <OnboardingProfileModal
+        isOpen={isOnboardingModalOpen}
+        isFirstTimeOnboarding={isFirstTimeOnboarding}
+        userEmail={user.email}
+        initialValues={{
+          nama: user.nama,
+          prodi: user.prodi,
+          angkatan: user.angkatan,
+          mode_terakhir: user.mode_terakhir,
+        }}
+        onSave={handleSaveProfileOnboarding}
+        onClose={() => setIsOnboardingModalOpen(false)}
+      />
+
       {/* Python FastAPI Architecture Modal */}
       <PythonBackendModal
         isOpen={isPythonModalOpen}
         onClose={() => setIsPythonModalOpen(false)}
       />
 
-      {/* Route Switcher */}
-      {route === '/login' && renderLoginPage()}
-      {route === '/pilih-mode' && renderPilihModePage()}
-      {route === '/dashboard' && renderDashboardPage()}
-      {route === '/buat-sesi' && renderBuatSesiPage()}
-      {route === '/join-sesi' && renderJoinSesiPage()}
-      {route === '/sesi-saya' && renderSesiSayaPage()}
-      {route === '/profil' && renderProfilPage()}
-      {route.startsWith('/sesi/') && renderDetailSesiPage()}
+      {/* Route Switcher with Smooth Page Transitions */}
+      <div key={route} className="animate-page-transition">
+        {route === '/login' && renderLoginPage()}
+        {route === '/pilih-mode' && renderPilihModePage()}
+        {route === '/dashboard' && renderDashboardPage()}
+        {route === '/buat-sesi' && renderBuatSesiPage()}
+        {route === '/join-sesi' && renderJoinSesiPage()}
+        {route === '/sesi-saya' && renderSesiSayaPage()}
+        {route === '/profil' && renderProfilPage()}
+        {route.startsWith('/sesi/') && renderDetailSesiPage()}
+      </div>
     </div>
   );
 }

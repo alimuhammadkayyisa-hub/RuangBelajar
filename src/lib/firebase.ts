@@ -197,6 +197,37 @@ export async function signInWithGoogleUiDomain(): Promise<{
 }
 
 /**
+ * Update student profile (Nama, Jurusan/Prodi, Angkatan, Mode Terakhir) in Firestore
+ * following strict firestore.rules update field whitelist.
+ */
+export async function updateUserProfileInFirestore(profile: {
+  nama: string;
+  prodi: 'SI' | 'IK' | 'AI';
+  angkatan: number;
+  mode_terakhir: 'online' | 'offline';
+  streak_hari: number;
+  total_jam_belajar: number;
+  helpful_count: number;
+}): Promise<void> {
+  if (!auth.currentUser) return;
+  const userRef = doc(db, 'users', auth.currentUser.uid);
+  try {
+    await updateDoc(userRef, {
+      nama: profile.nama,
+      prodi: profile.prodi,
+      angkatan: profile.angkatan,
+      mode_terakhir: profile.mode_terakhir,
+      streak_hari: profile.streak_hari,
+      total_jam_belajar: profile.total_jam_belajar,
+      helpful_count: profile.helpful_count,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `users/${auth.currentUser.uid}`);
+  }
+}
+
+/**
  * Persist a newly created study session to Firestore when signed in
  */
 export async function saveStudySessionToFirestore(session: StudySessionRecord): Promise<void> {

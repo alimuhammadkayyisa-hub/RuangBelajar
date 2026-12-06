@@ -33,10 +33,10 @@ export function PythonBackendModal({ isOpen, onClose }: PythonBackendModalProps)
               File Python Tersedia di Direktori <code className="font-mono">/python_backend/</code>:
             </p>
             <ul className="list-disc pl-4 space-y-1 font-mono text-[11px] text-light-on-primary-container">
-              <li>/python_backend/requirements.txt — FastAPI, SQLAlchemy 2.0, Alembic, Authlib, WebSockets</li>
-              <li>/python_backend/models.py — 10 Tabel Relasional (User, Course, StudySession, SessionParticipant, SessionGoal, ConceptPoll, PollVote, FeynmanQueue, ChatMessage, FavoritePartner, StudyLog)</li>
-              <li>/python_backend/seed_courses.py — Auto-seeder 76 Mata Kuliah Wajib & Pilihan (SI, IK, AI)</li>
-              <li>/python_backend/main.py — Endpoint OAuth @ui.ac.id, REST API, & WebSocket Hub</li>
+              <li>/python_backend/requirements.txt: FastAPI, SQLAlchemy 2.0, Alembic, Authlib, WebSockets</li>
+              <li>/python_backend/models.py: 10 Tabel Relasional (User, Course, StudySession, SessionParticipant, SessionGoal, ConceptPoll, PollVote, FeynmanQueue, ChatMessage, FavoritePartner, StudyLog)</li>
+              <li>/python_backend/seed_courses.py: Auto-seeder 76 Mata Kuliah Wajib & Pilihan (SI, IK, AI)</li>
+              <li>/python_backend/main.py: Endpoint OAuth @ui.ac.id, REST API, & WebSocket Hub</li>
             </ul>
           </div>
 

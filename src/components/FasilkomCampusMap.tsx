@@ -218,7 +218,7 @@ export function FasilkomCampusMap({
               )}
             </div>
             <h4 className="font-headline font-bold text-lg text-light-on-surface">
-              {activeMeta.nama} — {activeMeta.gedung}
+              {activeMeta.nama} · {activeMeta.gedung}
             </h4>
             <p className="text-xs text-light-on-surface-variant mt-1 leading-relaxed">
               {activeMeta.deskripsi}

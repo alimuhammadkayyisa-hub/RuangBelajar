@@ -1,0 +1,955 @@
+# ADDENDUM MASTER SPECIFICATION — RUANGBARENG
+## Advanced Product Engineering, Security, UX, Data Integrity & Production Readiness
+
+Instruksi ini merupakan perluasan WAJIB dari spesifikasi utama RuangBareng. Jangan menghapus atau mengurangi fitur yang sudah ditentukan. Pertahankan identitas visual, seluruh 8 halaman, bahasa Indonesia, serta arsitektur Python yang sudah ditetapkan.
+
+Bertindaklah sebagai gabungan:
+- Principal Software Architect.
+- Senior Python/FastAPI Engineer.
+- Senior Database Engineer.
+- Cybersecurity Engineer.
+- Senior UI/UX Product Designer.
+- Quality Assurance Automation Engineer.
+- DevOps & Deployment Engineer.
+- Product Manager untuk platform edutech.
+
+Tujuan akhir bukan sekadar website yang terlihat bagus, melainkan aplikasi kolaborasi belajar yang benar-benar berfungsi, konsisten, aman, responsif, dan siap dikembangkan.
+
+---
+
+## 9. ADVANCED ARCHITECTURE & ENGINEERING
+
+### 9.1. Arsitektur Modular yang Terstruktur
+
+Perluas struktur proyek menjadi modular dan memiliki pemisahan tanggung jawab yang jelas.
+
+Tambahkan:
+- `core/`: konfigurasi, database, security, middleware, logging.
+- `repositories/`: seluruh operasi query database.
+- `services/`: business logic.
+- `routers/`: endpoint halaman dan API.
+- `websockets/`: connection manager, event handlers, broadcasting.
+- `tasks/`: scheduled jobs dan background processing.
+- `utils/`: helper, calendar generator, timezone, validators.
+- `tests/`: unit, integration, security, dan end-to-end.
+- `static/`: CSS, JavaScript, icon, font, image.
+- `templates/`: seluruh template Jinja2.
+- `migrations/`: Alembic migrations.
+- `scripts/`: seeding, maintenance, dan administrative commands.
+
+Ketentuan:
+1. Jangan menempatkan seluruh kode dalam satu file Python.
+2. Hindari circular imports.
+3. Gunakan dependency injection FastAPI.
+4. Gunakan Pydantic Settings untuk environment configuration.
+5. Gunakan SQLAlchemy 2.x dengan session management yang benar.
+6. Pisahkan business logic dari route handlers.
+7. Gunakan type hints secara konsisten.
+8. Terapkan error handling terpusat.
+9. Gunakan transaction management untuk operasi database yang melibatkan beberapa tabel.
+10. Pastikan setiap modul memiliki fungsi dan tanggung jawab yang jelas.
+
+### 9.2. Arsitektur Real-Time yang Andal
+
+Implementasikan real-time architecture yang tidak hanya bekerja pada satu koneksi atau satu proses server.
+
+Tambahkan Redis sebagai optional infrastructure untuk:
+- Pub/Sub antar-worker.
+- Distribusi event WebSocket.
+- Presence mahasiswa.
+- Cache data dashboard.
+- Rate limiting.
+- Sinkronisasi status sesi.
+
+SQLite tetap dapat digunakan untuk development sederhana. Untuk production, gunakan PostgreSQL dan Redis.
+
+Ketentuan:
+- Jangan menjadikan in-memory ConnectionManager sebagai satu-satunya mekanisme real-time production.
+- Gunakan heartbeat dan ping/pong.
+- Implementasikan automatic reconnect.
+- Implementasikan exponential backoff.
+- Gunakan event ID dan timestamp.
+- Sediakan mekanisme mengambil ulang state terbaru setelah reconnect.
+- Hindari broadcast event duplikat.
+- Tangani koneksi terputus tanpa menyebabkan data hilang.
+- Gunakan database sebagai sumber kebenaran untuk state permanen.
+
+Untuk event yang harus tersimpan dan dapat dipulihkan, gunakan mekanisme event persistence atau Redis Streams, bukan mengandalkan Redis Pub/Sub sebagai penyimpanan pesan.
+
+### 9.3. Server-Authoritative State
+
+Semua fitur yang melibatkan waktu, jumlah peserta, voting, dan status aktivitas harus divalidasi oleh backend.
+
+Jangan mempercayai:
+- Timer dari browser.
+- Jumlah peserta dari frontend.
+- Status online yang dikirim tanpa verifikasi.
+- Kapasitas sesi dari JavaScript.
+- Hasil voting yang dihitung client-side.
+
+Frontend hanya bertugas menampilkan state yang dikirim server.
+
+---
+
+## 10. DATABASE HARDENING & DATA MODEL EXTENSION
+
+Pertahankan seluruh model awal dan tambahkan model pendukung berikut jika diperlukan.
+
+### 10.1. Model Tambahan
+
+**A. UserIdentity**
+- id
+- user_id
+- provider
+- provider_subject
+- created_at
+
+Gunakan Google `sub` sebagai identitas unik akun Google, bukan menjadikan email sebagai primary identity.
+
+**B. UserNotification**
+- id
+- user_id
+- title
+- message
+- notification_type
+- related_session_id
+- is_read
+- created_at
+
+**C. SessionPresence**
+- id
+- session_id
+- user_id
+- last_heartbeat
+- connection_status
+
+Gunakan heartbeat dan expiration untuk membersihkan status mahasiswa yang sudah meninggalkan aplikasi.
+
+**D. SessionTimer**
+- id
+- session_id
+- status
+- started_at
+- paused_at
+- accumulated_seconds
+- current_cycle
+- focus_duration
+- short_break_duration
+- long_break_duration
+- updated_at
+
+**E. SessionLocation**
+- id
+- nama_lokasi
+- kategori
+- kapasitas_estimasi
+- is_active
+
+Gunakan data lokasi terpusat agar status spot kampus tidak bergantung pada hardcoded JavaScript.
+
+**F. AuditLog**
+- id
+- user_id
+- action
+- entity_type
+- entity_id
+- created_at
+- metadata_json
+
+Jangan menyimpan password, access token, session cookie, atau data sensitif ke dalam audit log.
+
+**G. Report**
+- id
+- reporter_id
+- reported_user_id
+- session_id
+- reason
+- description
+- status
+- created_at
+
+**H. SessionFeedback**
+- id
+- session_id
+- reviewer_id
+- reviewed_user_id
+- rating
+- feedback
+- created_at
+
+### 10.2. Database Constraints
+
+Wajib implementasikan:
+- Foreign key yang benar.
+- Unique constraint pada email dan Google subject.
+- Unique constraint pada pasangan FavoritePartner.
+- Unique constraint pada pasangan SessionParticipant.
+- Unique constraint pada pasangan PollVote.
+- Check constraint untuk kapasitas dan durasi.
+- Index untuk pencarian sesi berdasarkan waktu, mode, course, dan status.
+- Index untuk StudyLog berdasarkan user dan tanggal.
+- Cascade behavior yang eksplisit.
+- Transaction rollback ketika operasi gagal.
+
+Cegah:
+- Double join.
+- Double voting.
+- Kapasitas peserta melebihi batas.
+- Duplikasi partner favorit.
+- Penghapusan peserta dari sesi yang tidak diikutinya.
+- Akses sesi yang sudah dibatalkan.
+- Manipulasi data milik pengguna lain.
+
+**Penting:** Operasi join harus atomik. Dua mahasiswa yang menekan tombol Join bersamaan tidak boleh menyebabkan jumlah peserta melewati kapasitas maksimum.
+
+### 10.3. Data Catalog Mata Kuliah Fasilkom UI
+
+Jangan mengarang nama, kode, SKS, semester, atau status wajib/pilihan mata kuliah.
+
+Buat mekanisme:
+1. Sumber data kurikulum yang dapat ditelusuri.
+2. Metadata tahun kurikulum.
+3. Program studi.
+4. Kategori wajib/pilihan.
+5. SKS jika sumber tersedia.
+6. Semester rekomendasi jika sumber tersedia.
+7. Referensi sumber dan tanggal verifikasi.
+8. Mekanisme update kurikulum.
+
+Pisahkan data kurikulum historis dan kurikulum aktif.
+
+Jika data belum dapat diverifikasi, tandai `perlu_verifikasi`, bukan membuat data fiktif.
+
+Seed harus idempotent: menjalankan script berulang kali tidak menghasilkan duplikasi.
+
+---
+
+## 11. SECURITY ENGINEERING — WAJIB
+
+Terapkan prinsip OWASP ASVS 5.0 sebagai acuan verifikasi keamanan aplikasi.
+
+### 11.1. Google OAuth Security
+
+Selain validasi suffix email `@ui.ac.id`, lakukan:
+- Validasi tanda tangan ID Token.
+- Validasi `aud`.
+- Validasi `iss`.
+- Validasi `exp`.
+- Validasi `email_verified`.
+- Validasi klaim hosted domain (`hd`) sesuai konfigurasi Google Workspace yang benar.
+- Validasi OAuth state dan nonce.
+- Gunakan Google `sub` sebagai identifier permanen.
+
+Jangan hanya mempercayai parameter `hd` dari frontend atau email yang diketik pengguna.
+
+Jika email tidak memenuhi syarat, tampilkan pesan:
+
+"Maaf, RuangBareng hanya dapat diakses menggunakan akun mahasiswa dengan email resmi @ui.ac.id."
+
+### 11.2. Session & Cookie Security
+
+Terapkan:
+- HTTP-only cookies.
+- Secure cookies pada HTTPS.
+- SameSite=Lax atau Strict sesuai kebutuhan OAuth dan CSRF.
+- Session expiration.
+- Session rotation setelah login.
+- Logout yang benar-benar menginvalidasi sesi server.
+- Proteksi session fixation.
+- CSRF protection pada operasi yang mengubah data.
+- Secret key melalui environment variables.
+
+Jangan menyimpan token autentikasi pada localStorage.
+
+### 11.3. Authorization
+
+Implementasikan Role-Based Access Control dan ownership checks.
+
+Contoh:
+- Hanya host yang dapat membatalkan sesi miliknya.
+- Peserta hanya dapat keluar dari sesi yang diikutinya.
+- Hanya peserta sesi yang dapat mengakses ruang belajar.
+- Hanya anggota sesi yang dapat mengirim pesan.
+- Hanya pengguna yang berhak dapat mengubah goal.
+- Pengguna tidak dapat mengedit profil pengguna lain.
+- Voting hanya tersedia untuk anggota sesi.
+- Pengguna tidak dapat memanipulasi helpful_count.
+
+Semua pemeriksaan dilakukan di backend, bukan hanya dengan menyembunyikan tombol.
+
+### 11.4. WebSocket Security
+
+Wajib:
+- Authenticated WebSocket handshake.
+- Origin allowlist.
+- Session authorization.
+- Validasi setiap pesan masuk.
+- Batas ukuran pesan.
+- Rate limiting.
+- Proteksi Cross-Site WebSocket Hijacking.
+- Revalidation session expiration.
+- Disconnect seluruh koneksi saat logout.
+- Sanitasi konten chat.
+- Logging security events tanpa menyimpan isi pesan sensitif.
+
+### 11.5. Application Security
+
+Tambahkan:
+- SQL injection prevention menggunakan ORM dan parameterized queries.
+- XSS prevention.
+- Content Security Policy.
+- Security headers.
+- Input length validation.
+- Server-side validation.
+- Error messages yang tidak membocorkan stack trace.
+- Rate limiting login dan endpoint sensitif.
+- Proteksi brute force.
+- Dependency vulnerability audit.
+
+Jangan menampilkan API keys, OAuth secrets, database credentials, atau internal exception kepada browser.
+
+### 11.6. Pelindungan Data Pribadi Indonesia
+
+Sesuaikan pengelolaan data dengan UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi.
+
+Implementasikan:
+- Privacy notice berbahasa Indonesia.
+- Pengumpulan data seminimal mungkin.
+- Penjelasan tujuan pemrosesan data.
+- Pembatasan akses terhadap data pribadi.
+- Mekanisme permintaan penghapusan akun.
+- Mekanisme ekspor data pribadi.
+- Kebijakan retensi data.
+- Penghapusan atau anonimisasi data sesuai kebijakan retensi.
+- Pengamanan data dalam transit dan saat tersimpan.
+- Jangan menampilkan email lengkap atau informasi pribadi mahasiswa secara publik tanpa kebutuhan yang jelas.
+
+---
+
+## 12. BUSINESS LOGIC & EDGE CASES
+
+Seluruh fitur harus memiliki aturan bisnis yang eksplisit.
+
+### 12.1. Study Session Lifecycle
+
+Definisikan state transition:
+
+`aktif → selesai`
+
+`aktif → dibatalkan`
+
+Sesi yang selesai atau dibatalkan tidak dapat menerima peserta baru.
+
+Sesi yang sudah berlangsung harus ditangani dengan aturan yang jelas jika host tidak hadir.
+
+Tambahkan:
+- Batas waktu join.
+- Pencegahan jadwal yang tidak valid.
+- Pencegahan kapasitas nol atau negatif.
+- Pencegahan durasi kurang dari 30 menit.
+- Pencegahan jadwal yang telah berlalu.
+- Penanganan pembatalan dan notifikasi peserta.
+- Mekanisme penutupan sesi otomatis jika waktu berakhir.
+
+Jangan menghapus data sesi secara permanen saat host membatalkan. Gunakan status `dibatalkan` agar histori dan StudyLog tetap konsisten.
+
+### 12.2. Drop-in Body Doubling
+
+Implementasikan status fokus berdasarkan presence yang valid.
+
+Ketentuan:
+- Pengguna dianggap aktif jika heartbeat masih berlaku.
+- Satu pengguna hanya dihitung satu kali.
+- Pengguna yang disconnect tidak terus dihitung online.
+- Sediakan indikator jumlah mahasiswa aktif.
+- Sediakan status reconnect.
+- Pengguna dapat keluar dari ruang fokus.
+- Hindari membuat sesi drop-in duplikat untuk pengguna yang sama.
+
+### 12.3. Pomodoro Timer
+
+Timer harus dihitung berdasarkan timestamp server.
+
+Jangan menggunakan `setInterval()` browser sebagai sumber waktu utama.
+
+Dukung:
+- Focus.
+- Short Break.
+- Long Break.
+- Pause.
+- Resume.
+- Reset.
+- Sinkronisasi seluruh anggota.
+- Recovery ketika host disconnect.
+- Recovery ketika server restart.
+
+Jika timer berhenti atau server restart, hitung kembali state dari timestamp dan data tersimpan.
+
+Tetapkan aturan siapa yang berhak mengontrol timer dan bagaimana anggota lain menerima perubahan.
+
+### 12.4. Pair Programming
+
+Implementasikan rotasi Driver/Navigator dengan aturan:
+- Hanya satu Driver aktif pada satu waktu.
+- Rotasi berdasarkan persetujuan atau interval yang disepakati.
+- Tampilkan nama pemegang peran.
+- Simpan histori rotasi.
+- Tangani peserta yang keluar.
+- Jangan menetapkan peran kepada pengguna yang sudah tidak menjadi peserta.
+
+### 12.5. Concept Poll
+
+Tambahkan:
+- Satu suara per pengguna per poll.
+- Perubahan jawaban hanya jika diizinkan.
+- Hasil agregat real-time.
+- Persentase jawaban.
+- Pembatasan akses.
+- Penjelasan jawaban benar setelah poll ditutup.
+- Pencegahan manipulasi jumlah vote.
+
+### 12.6. Feynman Teach-Back
+
+Implementasikan antrean yang adil:
+- Satu pengguna tidak bisa masuk antrean berkali-kali untuk topik yang sama.
+- Status antrean tersinkronisasi.
+- Tampilkan urutan antrean.
+- Durasi penjelasan 5 menit.
+- Tombol mulai, selesai, dan lewati.
+- Penanganan pengguna yang meninggalkan sesi.
+- Histori topik yang sudah dijelaskan.
+
+### 12.7. Spaced Review
+
+Jangan hanya mengandalkan satu tanggal sesi.
+
+Buat algoritma review berdasarkan StudyLog dan histori sesi.
+
+Sediakan rekomendasi:
+- H+1.
+- H+3.
+- H+7.
+
+Pastikan satu aktivitas belajar tidak menghasilkan rekomendasi review duplikat yang tidak perlu.
+
+Jelaskan bahwa interval tersebut merupakan rekomendasi belajar, bukan aturan ilmiah yang berlaku universal.
+
+---
+
+## 13. ADVANCED UX/UI & PRODUCT EXPERIENCE
+
+Pertahankan design system utama tanpa perubahan warna dan tipografi.
+
+Tingkatkan pengalaman pengguna dengan ketentuan berikut.
+
+### 13.1. Responsive Design
+
+Desain wajib optimal pada:
+- Desktop.
+- Laptop.
+- Tablet.
+- Smartphone.
+
+Gunakan pendekatan mobile-first untuk halaman yang sering diakses.
+
+Navigasi desktop dapat menggunakan sidebar, sedangkan mobile menggunakan bottom navigation atau drawer.
+
+Jangan sekadar mengecilkan layout desktop menjadi mobile.
+
+### 13.2. Loading & Feedback States
+
+Setiap interaksi harus mempunyai feedback yang jelas:
+- Loading skeleton.
+- Button loading state.
+- Success toast.
+- Error toast.
+- Empty state.
+- Confirmation dialog.
+- Retry action.
+- Disabled state.
+- Offline indicator.
+
+Jangan biarkan tombol terlihat dapat diklik tetapi tidak menjalankan fungsi.
+
+Gunakan optimistic UI hanya jika aman dan sediakan rollback ketika server menolak perubahan.
+
+### 13.3. Empty States
+
+Buat desain khusus ketika:
+- Belum ada sesi belajar.
+- Belum ada partner favorit.
+- Belum memiliki StudyLog.
+- Belum ada notifikasi.
+- Tidak ditemukan mata kuliah.
+- Kalender tidak memiliki sesi.
+- Pengguna belum memiliki streak.
+
+Berikan CTA yang relevan.
+
+### 13.4. Micro-interactions
+
+Tambahkan:
+- Spring entrance.
+- Hover elevation.
+- Button press feedback.
+- Live pulse.
+- Smooth progress animation.
+- Toast transitions.
+- Calendar transitions.
+- Timer transitions.
+
+Hormati `prefers-reduced-motion`.
+
+### 13.5. Accessibility
+
+Targetkan WCAG 2.2 Level AA.
+
+Implementasikan:
+- Keyboard navigation.
+- Visible focus indicators.
+- Semantic HTML.
+- Accessible form labels.
+- ARIA attributes sesuai kebutuhan.
+- Kontras warna memadai.
+- Screen reader support.
+- Touch target yang memadai.
+- Informasi tidak disampaikan hanya melalui warna.
+- Accessible modal dan dialog.
+
+### 13.6. Design Consistency
+
+Buat reusable components:
+- Button.
+- Input.
+- Select.
+- Searchable dropdown.
+- Course card.
+- Session card.
+- Avatar.
+- Badge.
+- Modal.
+- Toast.
+- Calendar.
+- Progress bar.
+- Empty state.
+- Loading skeleton.
+- Navigation.
+
+Jangan membuat setiap halaman mempunyai gaya komponen yang berbeda.
+
+---
+
+## 14. ADVANCED PRODUCT FEATURES
+
+Tambahkan fitur pendukung berikut tanpa mengganggu alur utama.
+
+### 14.1. Search & Discovery
+
+Tambahkan pencarian sesi dengan:
+- Nama mata kuliah.
+- Kode mata kuliah.
+- Nama host.
+- Program studi.
+- Tag akademik.
+- Mode.
+- Tanggal.
+- Ketersediaan slot.
+
+Gunakan debounce pada pencarian.
+
+Sediakan sorting:
+- Terdekat.
+- Paling banyak slot tersedia.
+- Waktu terbaru.
+
+### 14.2. Smart Session Recommendation
+
+Rekomendasikan sesi berdasarkan:
+- Mata kuliah yang sering dipelajari.
+- Riwayat sesi.
+- Preferensi online/offline.
+- Ketersediaan waktu.
+- Jurusan.
+- Tag akademik.
+
+Jangan mengklaim rekomendasi berbasis AI jika belum terdapat model atau sistem AI yang benar-benar diimplementasikan.
+
+Mulai dengan rule-based recommendation engine yang transparan.
+
+### 14.3. Student Collaboration
+
+Tambahkan:
+- Profil singkat partner.
+- Mata kuliah yang diminati.
+- Riwayat sesi bersama.
+- Helpful badge.
+- Ajak belajar.
+- Favorite partner.
+- Notifikasi ajakan belajar.
+- Report dan block pengguna.
+
+Jangan membuat sistem ranking yang mempermalukan pengguna berdasarkan jam belajar atau streak.
+
+### 14.4. Notification Center
+
+Buat pusat notifikasi untuk:
+- Sesi mendatang.
+- Sesi dibatalkan.
+- Pengguna baru bergabung.
+- Ajakan belajar.
+- Review yang direkomendasikan.
+- Pengingat target belajar.
+
+Tambahkan unread count dan mark-as-read.
+
+Gunakan notifikasi in-app terlebih dahulu. Push notification dapat menjadi pengembangan berikutnya.
+
+### 14.5. Calendar Integration
+
+Sediakan:
+- Google Calendar URL.
+- File `.ics`.
+- Informasi waktu dan zona waktu.
+- Judul sesi.
+- Lokasi atau meeting URL.
+- Deskripsi.
+
+Pastikan file kalender kompatibel dengan Google Calendar, Apple Calendar, dan Outlook.
+
+---
+
+## 15. PERFORMANCE & SCALABILITY
+
+Optimalkan aplikasi dengan prinsip berikut:
+
+1. Pagination untuk daftar sesi dan chat history.
+2. Database indexing.
+3. Eager loading untuk menghindari N+1 queries.
+4. Caching untuk data yang sering dibaca.
+5. Debounced search.
+6. Lazy loading untuk konten yang tidak langsung diperlukan.
+7. Optimasi query dashboard.
+8. Kompresi response bila diperlukan.
+9. Static asset caching.
+10. Database connection pooling.
+11. WebSocket connection cleanup.
+12. Background processing untuk pekerjaan terjadwal.
+
+Gunakan timezone `Asia/Jakarta` untuk tampilan dan penyimpanan waktu yang konsisten. Simpan timestamp secara konsisten dalam UTC dan konversikan ke WIB ketika ditampilkan.
+
+Jangan mengandalkan background task in-memory untuk pekerjaan terjadwal yang wajib bertahan setelah restart. Gunakan scheduler atau worker yang sesuai.
+
+Buat target pengukuran performa dan laporkan hasil benchmark. Jangan mengklaim aplikasi sudah scalable tanpa pengujian.
+
+---
+
+## 16. TESTING & QUALITY ASSURANCE
+
+Gunakan:
+- Pytest.
+- HTTPX TestClient.
+- WebSocket TestClient.
+- Playwright.
+- Factory Boy atau factory fixtures.
+- Coverage reporting.
+
+### 16.1. Unit Testing
+
+Uji:
+- Authentication.
+- Domain validation.
+- Session creation.
+- Join/leave.
+- Capacity.
+- Goal tracking.
+- StudyLog.
+- Streak calculation.
+- Spaced review.
+- Poll voting.
+- Favorite partner.
+- Timer calculation.
+
+### 16.2. Integration Testing
+
+Uji:
+- Database transactions.
+- Google OAuth callback.
+- REST API.
+- WebSocket.
+- Redis broadcasting.
+- Calendar generation.
+- Notification generation.
+
+### 16.3. Security Testing
+
+Uji:
+- Non-UI email login.
+- OAuth token invalid.
+- Expired session.
+- Unauthorized API.
+- CSRF.
+- XSS.
+- SQL injection.
+- WebSocket unauthorized origin.
+- WebSocket authentication bypass.
+- Chat injection.
+- Double voting.
+- Double join.
+- Race condition kapasitas.
+- IDOR pada session ID dan user ID.
+- Manipulasi request payload.
+
+### 16.4. End-to-End Testing
+
+Buat skenario nyata:
+
+**Skenario 1 — Mahasiswa Baru**
+1. Membuka halaman login.
+2. Login menggunakan akun Google UI.
+3. Memilih mode Offline.
+4. Masuk dashboard.
+5. Melengkapi profil.
+
+**Skenario 2 — Membuat Sesi**
+1. Membuka Buat Sesi.
+2. Memilih mata kuliah.
+3. Memilih jadwal.
+4. Memilih lokasi.
+5. Menentukan kapasitas.
+6. Membuat sesi.
+7. Memastikan sesi muncul di halaman pencarian.
+
+**Skenario 3 — Bergabung**
+1. Mahasiswa kedua mencari sesi.
+2. Membuka detail.
+3. Bergabung.
+4. Host menerima pembaruan peserta secara real-time.
+5. Kapasitas berkurang dengan benar.
+
+**Skenario 4 — Ruang Belajar**
+1. Host membuka ruang.
+2. Mengaktifkan Pomodoro.
+3. Peserta melihat timer yang sama.
+4. Membuat goal.
+5. Melakukan voting.
+6. Masuk antrean Feynman.
+7. Mengirim chat.
+8. Memastikan semuanya tersinkronisasi.
+
+**Skenario 5 — Penyelesaian**
+1. Sesi diselesaikan.
+2. StudyLog diperbarui.
+3. Statistik dashboard berubah.
+4. Streak diperbarui sesuai aturan.
+5. Rekomendasi spaced review muncul.
+
+**Skenario 6 — Edge Case**
+1. Dua mahasiswa join bersamaan pada slot terakhir.
+2. Host membatalkan sesi ketika peserta sudah bergabung.
+3. Peserta disconnect saat Pomodoro berlangsung.
+4. Browser direfresh.
+5. Pengguna logout ketika WebSocket masih aktif.
+
+Semua skenario harus dapat diuji secara otomatis sejauh memungkinkan.
+
+---
+
+## 17. DEVOPS & DEPLOYMENT
+
+Siapkan:
+
+- `Dockerfile`.
+- `docker-compose.yml`.
+- `.env.example`.
+- `.gitignore`.
+- Database migration.
+- Health check endpoint.
+- Structured logging.
+- Production configuration.
+- Reverse proxy configuration.
+- PostgreSQL service.
+- Redis service.
+- Automated test command.
+
+Sediakan endpoint:
+- `GET /health`
+- `GET /health/ready`
+
+Bedakan health check aplikasi dan kesiapan koneksi database/Redis.
+
+Dokumentasikan deployment ke layanan hosting yang mendukung Python ASGI, PostgreSQL, Redis, HTTPS, dan WebSocket.
+
+Jangan menyimpan secret di GitHub.
+
+Sediakan mekanisme database backup dan recovery.
+
+---
+
+## 18. OBSERVABILITY & ERROR MANAGEMENT
+
+Buat sistem monitoring yang dapat membantu menemukan masalah.
+
+Implementasikan:
+- Structured logs.
+- Request ID.
+- Error tracking.
+- Response time.
+- Database query performance.
+- WebSocket connection metrics.
+- Active session metrics.
+- Failed authentication metrics.
+- Background job failure metrics.
+
+Gunakan pesan error berbahasa Indonesia yang ramah pengguna, tetapi simpan detail teknis pada log server.
+
+Hindari `except Exception: pass`.
+
+Jangan pernah menggunakan `N/A` sebagai pengganti kesalahan atau data yang belum tersedia tanpa penjelasan.
+
+Untuk seluruh data:
+- Jika tersedia: tampilkan nilai.
+- Jika belum ada: tampilkan empty state.
+- Jika gagal dimuat: tampilkan error dan tombol coba lagi.
+- Jika tidak relevan: jangan tampilkan komponen.
+- Jika data belum diverifikasi: tandai secara eksplisit.
+
+---
+
+## 19. DEVELOPMENT EXECUTION PROTOCOL
+
+Kerjakan proyek dengan urutan berikut.
+
+**PHASE 1 — Project Audit & Planning**
+- Audit seluruh spesifikasi.
+- Identifikasi konflik antarfitur.
+- Buat entity relationship diagram.
+- Buat API contract.
+- Buat arsitektur folder.
+- Buat daftar acceptance criteria.
+
+**PHASE 2 — Backend Foundation**
+- Database.
+- Models.
+- Schemas.
+- Authentication.
+- Authorization.
+- Migrations.
+- Seed data.
+
+**PHASE 3 — Core Business Features**
+- Session CRUD.
+- Join/leave.
+- Dashboard.
+- StudyLog.
+- Profile.
+- Notifications.
+- Spaced review.
+
+**PHASE 4 — Real-Time**
+- WebSocket.
+- Presence.
+- Pomodoro.
+- Chat.
+- Concept Poll.
+- Feynman Queue.
+- Pair Programming.
+
+**PHASE 5 — Frontend Integration**
+- Integrasikan HTML hasil ekspor Stitch.
+- Pertahankan layout dan visual asli.
+- Pecah menjadi Jinja2 components.
+- Hubungkan semua form dan tombol dengan backend.
+- Implementasikan seluruh loading/error/empty states.
+
+**PHASE 6 — QA & Security**
+- Unit test.
+- Integration test.
+- E2E test.
+- Security test.
+- Responsive test.
+- Accessibility test.
+
+**PHASE 7 — Deployment**
+- Docker.
+- Environment variables.
+- PostgreSQL.
+- Redis.
+- Production server.
+- Health checks.
+- Dokumentasi.
+
+---
+
+## 20. NON-NEGOTIABLE RULES
+
+1. Jangan hanya membuat UI mockup.
+2. Jangan membuat tombol palsu.
+3. Jangan menggunakan dummy data sebagai pengganti database pada fitur produksi.
+4. Jangan menggunakan localStorage sebagai sumber kebenaran data utama.
+5. Jangan membuat data mata kuliah fiktif.
+6. Jangan menghilangkan fitur dari spesifikasi awal.
+7. Jangan menulis seluruh aplikasi dalam satu file.
+8. Jangan membiarkan endpoint tanpa authorization.
+9. Jangan menganggap WebSocket otomatis aman.
+10. Jangan menganggap frontend timer sebagai sumber waktu yang valid.
+11. Jangan menyembunyikan error dengan nilai N/A.
+12. Jangan mengklaim fitur selesai sebelum diuji.
+13. Jangan mengklaim production-ready tanpa hasil pengujian yang mendukung.
+14. Jangan mengubah warna, tipografi, atau identitas visual utama.
+15. Jangan mengubah bahasa antarmuka menjadi bahasa Inggris.
+16. Jangan membuat integrasi eksternal palsu.
+17. Jangan mengarang data kurikulum.
+18. Jangan menghapus histori akademik akibat pembatalan sesi.
+
+Jika terdapat keterbatasan API, konfigurasi, kredensial, atau data eksternal, jelaskan secara transparan dan sediakan mekanisme fallback yang benar.
+
+---
+
+## 21. FINAL DELIVERABLES
+
+Hasil akhir wajib mencakup:
+
+1. Struktur proyek lengkap.
+2. Source code backend Python.
+3. Source code frontend Jinja2.
+4. Seluruh model database.
+5. Alembic migrations.
+6. Script seed mata kuliah.
+7. Authentication Google OAuth.
+8. Seluruh REST API.
+9. Seluruh WebSocket handlers.
+10. Seluruh halaman A–H.
+11. Redis integration.
+12. Docker configuration.
+13. `.env.example`.
+14. `requirements.txt`.
+15. Unit dan integration tests.
+16. Playwright E2E tests.
+17. Dokumentasi API.
+18. Dokumentasi instalasi.
+19. Dokumentasi deployment.
+20. ERD.
+21. API endpoint mapping.
+22. Laporan hasil pengujian.
+23. Daftar fitur yang sudah selesai, belum selesai, dan membutuhkan konfigurasi eksternal.
+
+### FINAL ACCEPTANCE CRITERIA
+
+RuangBareng hanya dapat dinyatakan selesai apabila:
+
+- Seluruh halaman dapat dibuka.
+- Login dan pembatasan domain bekerja.
+- Data tersimpan secara persisten.
+- Seluruh operasi CRUD berfungsi.
+- Join/leave dan kapasitas akurat.
+- Seluruh fitur real-time bekerja.
+- Timer tersinkronisasi.
+- Statistik berasal dari data aktual.
+- Tidak terdapat tombol yang tidak berfungsi.
+- Tidak terdapat endpoint kritis tanpa authorization.
+- Tidak terdapat error kritis pada alur utama.
+- Seluruh skenario E2E utama berhasil.
+- Tampilan konsisten pada desktop dan mobile.
+- Dokumentasi instalasi dapat diikuti dari lingkungan yang bersih.
+
+**Prinsip utama: Build a real product, not a visual prototype. Prioritize correctness, security, usability, maintainability, and verifiable functionality over superficial feature count.**
