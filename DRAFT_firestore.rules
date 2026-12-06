@@ -11,8 +11,12 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Require cryptographically verified identity (either verified token email or server-created SSO verification record)
     function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      return isSignedIn() && (
+        request.auth.token.email_verified == true ||
+        exists(/databases/$(database)/documents/sso_verifications/$(request.auth.uid))
+      );
     }
 
     function isValidId(id) {
@@ -27,7 +31,7 @@ service cloud.firestore {
       return resource.data;
     }
 
-    // Blueprint Validation Helpers
+    // Blueprint Validation Helpers (Forbids self-assigned roles, shadow fields, or unverified email spoofing)
     function isValidUserProfile(data) {
       return data.keys().hasAll([
         'uid', 'email', 'nama', 'prodi', 'angkatan',
@@ -41,12 +45,12 @@ service cloud.firestore {
       ]) &&
       data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
       data.uid == request.auth.uid &&
-      data.email is string && data.email.size() >= 7 && data.email.size() <= 120 &&
-      (data.email.matches('^[a-zA-Z0-9._%+\\-]+@ui\\.ac\\.id$') || data.email == 'alimuhammadkayyisa@gmail.com') &&
+      data.email is string && data.email.size() >= 5 && data.email.size() <= 254 &&
+      data.email == request.auth.token.email &&
       data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 100 &&
       data.prodi is string && data.prodi.size() >= 2 && data.prodi.size() <= 10 &&
       (data.prodi == 'SI' || data.prodi == 'IK' || data.prodi == 'AI') &&
-      data.angkatan is int && data.angkatan >= 2018 && data.angkatan <= 2030 &&
+      data.angkatan is int && data.angkatan >= 2000 && data.angkatan <= 2035 &&
       data.mode_terakhir is string && data.mode_terakhir.size() >= 6 && data.mode_terakhir.size() <= 16 &&
       (data.mode_terakhir == 'online' || data.mode_terakhir == 'offline') &&
       data.streak_hari is int && data.streak_hari >= 0 && data.streak_hari <= 3650 &&
@@ -143,7 +147,7 @@ service cloud.firestore {
       data.createdAt is timestamp;
     }
 
-    // 1. User Profiles (PII Isolated to Owner Only)
+    // 1. User Profiles (PII Isolated to Owner Only; No Self-Assigned Roles/Claims)
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
       allow list: if false;
@@ -165,6 +169,15 @@ service cloud.firestore {
           incoming().diff(existing()).affectedKeys().hasOnly(['mode_terakhir', 'updatedAt']) ||
           incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'prodi', 'angkatan', 'mode_terakhir', 'streak_hari', 'total_jam_belajar', 'helpful_count', 'updatedAt'])
         );
+      allow delete: if false;
+    }
+
+    // 1B. Server-Managed SSO UI Verification & Authorization Records (Strictly Read-Only for Clients)
+    match /sso_verifications/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if false;
+      allow update: if false;
       allow delete: if false;
     }
 

@@ -35,8 +35,8 @@ const PRODI_OPTIONS: Array<{
   },
   {
     code: 'AI',
-    title: 'Kecerdasan Buatan',
-    tag: 'Artificial Intelligence',
+    title: 'Kecerdasan Artifisial',
+    tag: 'Artificial Intelligence (KA)',
   },
 ];
 

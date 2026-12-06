@@ -28,13 +28,41 @@ class User(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
 
+class Laboratory(Base):
+    __tablename__ = "laboratories"
+
+    id = Column(Integer, primary_key=True, index=True)
+    code = Column(String(24), nullable=False, index=True)  # E-GOV, IM, IR, CSL, DL2, CCSC, MLCV, RSE, IRNLP, IROS
+    name = Column(String(120), nullable=False)
+    program_id = Column(String(10), nullable=False, index=True)  # SI / IK
+
+
+class CourseLaboratory(Base):
+    """Tabel relasi Many-to-Many antara Course dan Laboratory (tanpa duplikasi entitas mata kuliah)."""
+    __tablename__ = "course_laboratories"
+    __table_args__ = (UniqueConstraint("course_id", "laboratory_code", name="uq_course_lab"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    course_id = Column(String(48), ForeignKey("courses.course_id"), nullable=False, index=True)
+    laboratory_code = Column(String(24), nullable=False, index=True)
+
+
 class Course(Base):
     __tablename__ = "courses"
 
     id = Column(Integer, primary_key=True, index=True)
-    kode = Column(String(24), nullable=False, index=True)
-    nama = Column(String(120), nullable=False)
-    jurusan = Column(String(10), nullable=False, index=True)  # SI / IK / AI
+    course_id = Column(String(48), unique=True, nullable=False, index=True)
+    program_id = Column(String(10), nullable=False, index=True)  # SI / IK / KA
+    program_name = Column(String(64), nullable=False)
+    curriculum_year = Column(Integer, nullable=False, default=2024)
+    course_code = Column(String(24), nullable=True, index=True)
+    course_name = Column(String(160), nullable=False)
+    credits = Column(Integer, nullable=True)
+    course_status = Column(String(16), nullable=False)  # Wajib / Pilihan
+    course_group = Column(String(48), nullable=False, index=True)  # MKWU, MKWF, MKWPS, PILIHAN_LAB, atau 5 rumpun KA
+    semester = Column(Integer, nullable=True)
+    thesis_option = Column(String(16), nullable=True)  # INDIVIDU / KELOMPOK / null
+    source_reference = Column(String(255), nullable=False)
 
 
 class StudySession(Base):

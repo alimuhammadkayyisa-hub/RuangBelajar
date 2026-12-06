@@ -3,6 +3,7 @@ import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithCustomToken,
   signOut as firebaseSignOut,
 } from 'firebase/auth';
 import {
@@ -17,7 +18,6 @@ import {
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { buildSessionIsoTimes, type StudySessionRecord } from '../utils/studyLogic';
-import { isRegisteredFasilkomEmail, formatStudentNameFromEmail } from '../data/allowedEmails';
 
 // Initialize Firebase SDK with provisioned configuration
 const app = initializeApp(firebaseConfig);
@@ -41,20 +41,151 @@ export function getCachedGoogleAccessToken(): string | null {
 export async function requestGoogleCalendarToken(): Promise<string> {
   const existing = getCachedGoogleAccessToken();
   if (existing) return existing;
+  throw new Error('Menggunakan tautan kalender universal untuk akun terverifikasi.');
+}
 
-  const provider = new GoogleAuthProvider();
-  provider.addScope('https://www.googleapis.com/auth/calendar.events');
-  provider.setCustomParameters({ prompt: 'consent' });
+export interface VerifiedClientSession {
+  sessionToken: string;
+  csrfToken: string;
+  uid: string;
+  casUsername: string | null;
+  nama: string;
+  email: string | null;
+  prodi: 'SI' | 'IK' | 'AI';
+  angkatan: number;
+  authMethod: 'ui_sso_cas' | 'google_oauth';
+  uiSsoVerified: boolean;
+  eligible: boolean;
+  firebaseCustomTokenAuthenticated: boolean;
+}
 
-  const result = await signInWithPopup(auth, provider);
-  const credential = GoogleAuthProvider.credentialFromResult(result);
-  const accessToken = credential?.accessToken || null;
-  if (!accessToken) {
-    throw new Error('Token akses Google Calendar tidak ditemukan dari respons OAuth.');
+// In-memory session token & CSRF token store (NEVER stored in localStorage!)
+let activeMemorySession: VerifiedClientSession | null = null;
+
+export function getActiveMemorySession(): VerifiedClientSession | null {
+  return activeMemorySession;
+}
+
+export function setActiveMemorySession(session: VerifiedClientSession | null): void {
+  activeMemorySession = session;
+}
+
+export function buildAuthenticatedHeaders(
+  extraHeaders: Record<string, string> = {}
+): Record<string, string> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'X-Requested-With': 'RuangBareng-Client',
+    ...extraHeaders,
+  };
+  if (activeMemorySession) {
+    headers.Authorization = `Bearer ${activeMemorySession.sessionToken}`;
+    headers['X-CSRF-Token'] = activeMemorySession.csrfToken;
   }
-  cachedGoogleAccessToken = accessToken;
-  tokenExpiresAtMs = Date.now() + 50 * 60 * 1000;
-  return accessToken;
+  return headers;
+}
+
+/**
+ * Exchanges the one-time handoff code returned by `/auth/ui/callback` for:
+ * 1. A regenerated server-side session (`sessionToken`, `csrfToken`, verified claims)
+ * 2. A Firebase Custom Token (`signInWithCustomToken(auth, customToken)`) when Firebase Admin signing is available
+ */
+export async function exchangeUiSsoHandoffCode(
+  handoffCode: string
+): Promise<VerifiedClientSession> {
+  const cleanCode = (handoffCode || '').trim();
+  if (!cleanCode) {
+    throw new Error('Kode pertukaran autentikasi SSO UI tidak ditemukan.');
+  }
+
+  const response = await fetch('/auth/ui/exchange', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'RuangBareng-Auth',
+    },
+    credentials: 'include',
+    body: JSON.stringify({ code: cleanCode }),
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.ok || !data.session) {
+    const err = new Error(
+      data.error || 'Pertukaran kode autentikasi SSO UI gagal atau telah kedaluwarsa.'
+    ) as Error & { publicState?: string; code?: string };
+    err.publicState = data.publicState || 'auth_failed';
+    err.code = data.code || 'EXCHANGE_FAILED';
+    throw err;
+  }
+
+  let firebaseCustomTokenAuthenticated = false;
+  if (typeof data.firebaseCustomToken === 'string' && data.firebaseCustomToken) {
+    await signInWithCustomToken(auth, data.firebaseCustomToken);
+    firebaseCustomTokenAuthenticated = true;
+  }
+
+  const verifiedSession: VerifiedClientSession = {
+    sessionToken: data.session.sessionId,
+    csrfToken: data.session.csrfToken,
+    uid: data.session.uid,
+    casUsername: data.session.casUsername || null,
+    nama: data.session.fullName,
+    email: data.session.email || null,
+    prodi: data.session.prodi || 'IK',
+    angkatan: data.session.angkatan || 2023,
+    authMethod: 'ui_sso_cas',
+    uiSsoVerified: true,
+    eligible: Boolean(data.session.eligible),
+    firebaseCustomTokenAuthenticated,
+  };
+
+  setActiveMemorySession(verifiedSession);
+  return verifiedSession;
+}
+
+/**
+ * Checks whether an active HttpOnly cookie session already exists on the backend.
+ */
+export async function fetchActiveServerSession(): Promise<VerifiedClientSession | null> {
+  try {
+    const res = await fetch('/auth/session', {
+      method: 'GET',
+      headers: {
+        'X-Requested-With': 'RuangBareng-Auth',
+        ...(activeMemorySession
+          ? { Authorization: `Bearer ${activeMemorySession.sessionToken}` }
+          : {}),
+      },
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      setActiveMemorySession(null);
+      return null;
+    }
+    const data = await res.json();
+    if (!data?.ok || !data?.session) {
+      setActiveMemorySession(null);
+      return null;
+    }
+    const verifiedSession: VerifiedClientSession = {
+      sessionToken: data.session.sessionId,
+      csrfToken: data.session.csrfToken,
+      uid: data.session.uid,
+      casUsername: data.session.casUsername || null,
+      nama: data.session.fullName,
+      email: data.session.email || null,
+      prodi: data.session.prodi || 'IK',
+      angkatan: data.session.angkatan || 2023,
+      authMethod: data.session.authMethod,
+      uiSsoVerified: Boolean(data.session.uiSsoVerified),
+      eligible: Boolean(data.session.eligible),
+      firebaseCustomTokenAuthenticated: Boolean(auth.currentUser),
+    };
+    setActiveMemorySession(verifiedSession);
+    return verifiedSession;
+  } catch {
+    return null;
+  }
 }
 
 export enum OperationType {
@@ -127,78 +258,67 @@ export async function testFirestoreConnection(): Promise<void> {
 testFirestoreConnection();
 
 /**
- * Sign in with Google OAuth and request Google Calendar Events scope.
- * Validates @ui.ac.id email domain or registered Fasilkom student whitelist emails.
+ * Secondary Provider: Google OAuth Popup (Explicitly separated from SSO UI CAS).
+ * Obtains a real Firebase ID Token JWT (`user.getIdToken()`) and submits it to
+ * `/auth/google/verify-token` for server-side RSA-SHA256 verification.
+ * Sets `authMethod: 'google_oauth'` and `uiSsoVerified: false`.
  */
-export async function signInWithGoogleUiDomain(): Promise<{
-  email: string;
-  nama: string;
-  uid: string;
-  accessToken: string | null;
-}> {
+export async function signInWithSecondaryGoogleOAuth(): Promise<VerifiedClientSession> {
   const provider = new GoogleAuthProvider();
-  provider.addScope('https://www.googleapis.com/auth/calendar.events');
   provider.setCustomParameters({
     prompt: 'select_account',
   });
 
   const result = await signInWithPopup(auth, provider);
   const credential = GoogleAuthProvider.credentialFromResult(result);
-  const accessToken = credential?.accessToken || null;
-  if (accessToken) {
-    cachedGoogleAccessToken = accessToken;
+  if (credential?.accessToken) {
+    cachedGoogleAccessToken = credential.accessToken;
     tokenExpiresAtMs = Date.now() + 50 * 60 * 1000;
   }
 
-  const email = (result.user.email || '').trim().toLowerCase();
-  if (!isRegisteredFasilkomEmail(email)) {
-    await firebaseSignOut(auth);
+  const idToken = await result.user.getIdToken(true);
+
+  const response = await fetch('/auth/google/verify-token', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'RuangBareng-Auth',
+    },
+    credentials: 'include',
+    body: JSON.stringify({ idToken }),
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.ok || !data.session) {
+    await firebaseSignOut(auth).catch(() => {});
     throw new Error(
-      `Akses Ditolak: Email "${email}" belum terdaftar di whitelist mahasiswa Fasilkom UI (@ui.ac.id). Silakan gunakan akun SSO / Google UI yang terdaftar.`
+      data.error ||
+        'Verifikasi token Google OAuth ditolak oleh server. Gunakan SSO Universitas Indonesia untuk akses penuh.'
     );
   }
 
-  const resolvedNama = result.user.displayName || formatStudentNameFromEmail(email);
-
-  // Persist user profile to Firestore using strict create-vs-update rules compliance
-  const userRef = doc(db, 'users', result.user.uid);
-  try {
-    const existingSnap = await getDoc(userRef);
-    if (!existingSnap.exists()) {
-      await setDoc(userRef, {
-        uid: result.user.uid,
-        email,
-        nama: resolvedNama,
-        prodi: 'SI',
-        angkatan: 2023,
-        mode_terakhir: 'offline',
-        streak_hari: 0,
-        total_jam_belajar: 0,
-        helpful_count: 0,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    } else {
-      await updateDoc(userRef, {
-        mode_terakhir: existingSnap.data()?.mode_terakhir || 'offline',
-        updatedAt: serverTimestamp(),
-      });
-    }
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, `users/${result.user.uid}`);
-  }
-
-  return {
-    email,
-    nama: resolvedNama,
-    uid: result.user.uid,
-    accessToken,
+  const verifiedSession: VerifiedClientSession = {
+    sessionToken: data.session.sessionId,
+    csrfToken: data.session.csrfToken,
+    uid: data.session.uid,
+    casUsername: null,
+    nama: data.session.fullName,
+    email: data.session.email || null,
+    prodi: data.session.prodi || 'SI',
+    angkatan: data.session.angkatan || 2023,
+    authMethod: 'google_oauth',
+    uiSsoVerified: false,
+    eligible: Boolean(data.session.eligible),
+    firebaseCustomTokenAuthenticated: true,
   };
+
+  setActiveMemorySession(verifiedSession);
+  return verifiedSession;
 }
 
 /**
  * Update student profile (Nama, Jurusan/Prodi, Angkatan, Mode Terakhir) in Firestore
- * following strict firestore.rules update field whitelist.
+ * following strict firestore.rules create/update field whitelist.
  */
 export async function updateUserProfileInFirestore(profile: {
   nama: string;
@@ -211,17 +331,45 @@ export async function updateUserProfileInFirestore(profile: {
 }): Promise<void> {
   if (!auth.currentUser) return;
   const userRef = doc(db, 'users', auth.currentUser.uid);
+  const safeNama = (profile.nama || 'Mahasiswa Fasilkom UI').trim().slice(0, 100);
+  const safeEmail = (
+    auth.currentUser.email ||
+    auth.currentUser.providerData?.find((p) => p?.email)?.email ||
+    ''
+  )
+    .trim()
+    .toLowerCase();
+
+  if (!safeEmail) return;
+
   try {
-    await updateDoc(userRef, {
-      nama: profile.nama,
-      prodi: profile.prodi,
-      angkatan: profile.angkatan,
-      mode_terakhir: profile.mode_terakhir,
-      streak_hari: profile.streak_hari,
-      total_jam_belajar: profile.total_jam_belajar,
-      helpful_count: profile.helpful_count,
-      updatedAt: serverTimestamp(),
-    });
+    const existingSnap = await getDoc(userRef);
+    if (!existingSnap.exists()) {
+      await setDoc(userRef, {
+        uid: auth.currentUser.uid,
+        email: safeEmail,
+        nama: safeNama,
+        prodi: profile.prodi,
+        angkatan: profile.angkatan,
+        mode_terakhir: profile.mode_terakhir,
+        streak_hari: profile.streak_hari,
+        total_jam_belajar: profile.total_jam_belajar,
+        helpful_count: profile.helpful_count,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(userRef, {
+        nama: safeNama,
+        prodi: profile.prodi,
+        angkatan: profile.angkatan,
+        mode_terakhir: profile.mode_terakhir,
+        streak_hari: profile.streak_hari,
+        total_jam_belajar: profile.total_jam_belajar,
+        helpful_count: profile.helpful_count,
+        updatedAt: serverTimestamp(),
+      });
+    }
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `users/${auth.currentUser.uid}`);
   }
@@ -305,3 +453,4 @@ export async function createGoogleCalendarEventDirect(
   }
   return response.json();
 }
+

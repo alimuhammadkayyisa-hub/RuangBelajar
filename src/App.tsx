@@ -4,7 +4,16 @@ import {
   JURUSAN_MAP,
   type JurusanCode,
 } from './data/courses';
-import { formatStudentNameFromEmail } from './data/allowedEmails';
+import {
+  formatStudentNameFromEmail,
+  isRegisteredFasilkomEmail,
+} from './data/allowedEmails';
+import {
+  ALL_CURRICULUM_2024_COURSES,
+  SI_LABORATORIES,
+  IK_LABORATORIES,
+  PROGRAM_CURRICULUM_SUMMARIES,
+} from './data/curriculum2024';
 import {
   filterFasilkomCourses,
   calculateCampusSpotStatus,
@@ -16,6 +25,7 @@ import {
   generateGoogleCalendarUrl,
   resolveSpotCoordinates,
   buildOfflineSessionMapsUrl,
+  sanitizeOnlineMeetingUrl,
   type StudySessionRecord,
   type StudyLogRecord,
   type SessionMode,
@@ -24,7 +34,9 @@ import {
 } from './utils/studyLogic';
 import {
   auth,
-  signInWithGoogleUiDomain,
+  exchangeUiSsoHandoffCode,
+  fetchActiveServerSession,
+  signInWithSecondaryGoogleOAuth,
   updateUserProfileInFirestore,
   saveStudySessionToFirestore,
   getCachedGoogleAccessToken,
@@ -42,11 +54,13 @@ import {
   OnboardingProfileModal,
   type ProfileFormValues,
 } from './components/OnboardingProfileModal';
+import { CurriculumExplorerPage } from './components/CurriculumExplorerPage';
 
 type RoutePath =
   | '/login'
   | '/pilih-mode'
   | '/dashboard'
+  | '/kurikulum'
   | '/buat-sesi'
   | '/join-sesi'
   | '/sesi-saya'
@@ -132,6 +146,7 @@ export default function App() {
       p === '/login' ||
       p === '/pilih-mode' ||
       p === '/dashboard' ||
+      p === '/kurikulum' ||
       p === '/buat-sesi' ||
       p === '/join-sesi' ||
       p === '/sesi-saya' ||
@@ -144,17 +159,63 @@ export default function App() {
   };
 
   const [route, setRoute] = useState<RoutePath>(getInitialRoute);
-  const [user, setUser] = useState<UserAccount>({
-    uid: 'mahasiswa-ui',
-    nama: 'Mahasiswa Fasilkom',
-    email: 'mahasiswa@ui.ac.id',
-    prodi: 'SI',
-    angkatan: 2023,
-    mode_terakhir: 'offline',
-    streak_hari: 0,
-    total_jam_belajar: 0,
-    helpful_count: 0,
+  const [user, setUser] = useState<UserAccount>(() => {
+    const defaultUser: UserAccount = {
+      uid: 'mahasiswa-ui',
+      nama: 'Mahasiswa Fasilkom',
+      email: 'mahasiswa@ui.ac.id',
+      prodi: 'SI',
+      angkatan: 2023,
+      mode_terakhir: 'offline',
+      streak_hari: 0,
+      total_jam_belajar: 0,
+      helpful_count: 0,
+    };
+    try {
+      const cached = window.sessionStorage.getItem('ruangbareng_session_user');
+      if (cached) {
+        const parsed = JSON.parse(cached) as Partial<UserAccount>;
+        if (parsed.email && isRegisteredFasilkomEmail(parsed.email)) {
+          return {
+            ...defaultUser,
+            uid: typeof parsed.uid === 'string' && parsed.uid ? parsed.uid : defaultUser.uid,
+            nama: typeof parsed.nama === 'string' && parsed.nama ? parsed.nama : defaultUser.nama,
+            email: parsed.email,
+            prodi:
+              parsed.prodi === 'SI' || parsed.prodi === 'IK' || parsed.prodi === 'AI'
+                ? parsed.prodi
+                : defaultUser.prodi,
+            angkatan:
+              typeof parsed.angkatan === 'number' && parsed.angkatan >= 2018
+                ? parsed.angkatan
+                : defaultUser.angkatan,
+            mode_terakhir: parsed.mode_terakhir === 'online' ? 'online' : 'offline',
+          };
+        }
+      }
+    } catch {
+      // Ignore storage error
+    }
+    return defaultUser;
   });
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(
+        'ruangbareng_session_user',
+        JSON.stringify({
+          uid: user.uid,
+          nama: user.nama,
+          email: user.email,
+          prodi: user.prodi,
+          angkatan: user.angkatan,
+          mode_terakhir: user.mode_terakhir,
+        })
+      );
+    } catch {
+      // Ignore storage quota or private mode error
+    }
+  }, [user.uid, user.nama, user.email, user.prodi, user.angkatan, user.mode_terakhir]);
 
   // Global App State — starts completely clean (0 dummy data)
   const [sessions, setSessions] = useState<StudySessionRecord[]>([]);
@@ -201,6 +262,8 @@ export default function App() {
 
   // Login Screen State
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [loginEmailInput, setLoginEmailInput] = useState<string>('');
+  const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
 
   // Buat Sesi Form State
   const [formMode, setFormMode] = useState<SessionMode>('offline');
@@ -233,6 +296,8 @@ export default function App() {
   // Join Sesi Filter State
   const [joinSearchQuery, setJoinSearchQuery] = useState('');
   const [joinModeFilter, setJoinModeFilter] = useState<'ALL' | 'offline' | 'online'>('ALL');
+  const [joinJurusanFilter, setJoinJurusanFilter] = useState<'ALL' | JurusanCode>('ALL');
+  const [joinLabOrClusterFilter, setJoinLabOrClusterFilter] = useState<string>('ALL');
   const [joinOnlyAvailable, setJoinOnlyAvailable] = useState(false);
   const [joinSelectedDay, setJoinSelectedDay] = useState<number | null>(null);
   const [selectedCampusSpotId, setSelectedCampusSpotId] = useState<string | null>(null);
@@ -245,15 +310,82 @@ export default function App() {
   const [chatInput, setChatInput] = useState('');
   const wsRef = useRef<WebSocket | null>(null);
 
-  // Listen to Firebase Google Auth state changes
+  // Exchange one-time CAS handoff code (?handoff=...) or restore active server session on mount
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const handoffCode = params.get('handoff');
+    if (handoffCode) {
+      params.delete('handoff');
+      const cleanQuery = params.toString();
+      window.history.replaceState(
+        {},
+        '',
+        `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}`
+      );
+      setIsLoggingIn(true);
+      exchangeUiSsoHandoffCode(handoffCode)
+        .then((verifiedSession) => {
+          setUser((prev) => ({
+            ...prev,
+            uid: verifiedSession.uid,
+            nama: verifiedSession.nama,
+            email: verifiedSession.email || `${verifiedSession.casUsername || 'mahasiswa'}@ui.ac.id`,
+            prodi: verifiedSession.prodi,
+            angkatan: verifiedSession.angkatan,
+          }));
+          showToast(
+            `Autentikasi SSO UI berhasil: ${verifiedSession.nama} (${verifiedSession.prodi} '${String(
+              verifiedSession.angkatan
+            ).slice(-2)})`
+          );
+          navigate('/pilih-mode');
+        })
+        .catch((err: unknown) => {
+          setLoginError(
+            err instanceof Error
+              ? err.message
+              : 'Pertukaran kode autentikasi CAS SSO UI gagal.'
+          );
+        })
+        .finally(() => setIsLoggingIn(false));
+      return;
+    }
+
+    fetchActiveServerSession().then((activeSess) => {
+      if (activeSess) {
+        setUser((prev) => ({
+          ...prev,
+          uid: activeSess.uid,
+          nama: activeSess.nama,
+          email: activeSess.email || `${activeSess.casUsername || 'mahasiswa'}@ui.ac.id`,
+          prodi: activeSess.prodi,
+          angkatan: activeSess.angkatan,
+        }));
+      }
+    });
+  }, []);
+
+  // Listen to Firebase Google Auth state changes (only updates display metadata if already verified)
   useEffect(() => {
     const unsub = auth.onAuthStateChanged((fbUser) => {
-      if (fbUser && fbUser.email) {
+      if (!fbUser || !fbUser.emailVerified) return;
+      const resolvedEmail = (
+        fbUser.email ||
+        fbUser.providerData?.find((p) => p?.email)?.email ||
+        ''
+      )
+        .trim()
+        .toLowerCase();
+      if (resolvedEmail && isRegisteredFasilkomEmail(resolvedEmail)) {
+        const resolvedNama =
+          fbUser.displayName ||
+          fbUser.providerData?.find((p) => p?.displayName)?.displayName ||
+          formatStudentNameFromEmail(resolvedEmail);
         setUser((prev) => ({
           ...prev,
           uid: fbUser.uid,
-          email: fbUser.email || prev.email,
-          nama: fbUser.displayName || prev.nama,
+          email: resolvedEmail,
+          nama: prev.nama === 'Mahasiswa Fasilkom' ? resolvedNama : prev.nama,
         }));
       }
     });
@@ -418,24 +550,38 @@ export default function App() {
   // EVENT HANDLERS
   // ============================================================================
 
+  const handleStartCasSsoLogin = () => {
+    setLoginError(null);
+    setIsLoggingIn(true);
+    window.location.assign('/auth/ui/login');
+  };
+
   const handleGoogleOAuthPopupLogin = async () => {
     setLoginError(null);
+    setIsLoggingIn(true);
     try {
-      const result = await signInWithGoogleUiDomain();
-      const suggestedNama = result.nama || formatStudentNameFromEmail(result.email);
+      const verifiedSession = await signInWithSecondaryGoogleOAuth();
       setUser((prev) => ({
         ...prev,
-        uid: result.uid,
-        email: result.email,
-        nama: suggestedNama,
+        uid: verifiedSession.uid,
+        email: verifiedSession.email || prev.email,
+        nama: verifiedSession.nama,
+        prodi: verifiedSession.prodi,
+        angkatan: verifiedSession.angkatan,
       }));
-      showToast(`Login Google berhasil (${result.email}). Silakan lengkapi profil akademikmu!`);
+      showToast(
+        `Selamat datang di RuangBareng (${verifiedSession.email}). Silakan lengkapi profil akademikmu!`
+      );
       setIsFirstTimeOnboarding(true);
       setIsOnboardingModalOpen(true);
     } catch (err: unknown) {
       const message =
-        err instanceof Error ? err.message : 'Gagal masuk dengan Google OAuth';
+        err instanceof Error
+          ? err.message
+          : 'Gagal masuk dengan akun Google. Pastikan kamu menggunakan akun resmi @ui.ac.id atau masuk melalui SSO UI.';
       setLoginError(message);
+    } finally {
+      setIsLoggingIn(false);
     }
   };
 
@@ -521,7 +667,14 @@ export default function App() {
 
   const handleDropInFocusNow = async () => {
     try {
-      const res = await fetch('/api/sessions/drop-in', { method: 'POST' });
+      const res = await fetch('/api/sessions/drop-in', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-RuangBareng-Uid': user.uid,
+        },
+        body: JSON.stringify({ hostId: user.uid, hostNama: user.nama }),
+      });
       const data = await res.json();
       if (data.session?.id) {
         const dropSession: StudySessionRecord = data.session;
@@ -560,7 +713,9 @@ export default function App() {
       FASILKOM_COURSES[0];
 
     const lokasiFinal =
-      formMode === 'offline' ? formLokasiGedung : formMeetUrl || 'Google Meet';
+      formMode === 'offline'
+        ? formLokasiGedung
+        : sanitizeOnlineMeetingUrl(formMeetUrl);
 
     const resolvedOfflineCoords = resolveSpotCoordinates(lokasiFinal);
     const finalLat =
@@ -584,7 +739,10 @@ export default function App() {
     try {
       const res = await fetch('/api/sessions', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-RuangBareng-Uid': user.uid,
+        },
         body: JSON.stringify({
           hostId: user.uid,
           hostNama: user.nama,
@@ -638,11 +796,22 @@ export default function App() {
     try {
       const res = await fetch(`/api/sessions/${session.id}/join`, {
         method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-RuangBareng-Uid': user.uid,
+        },
+        body: JSON.stringify({ userId: user.uid, userName: user.nama }),
       });
       if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data?.notifications)) {
+          setNotifications(data.notifications);
+        }
         setSessions((prev) =>
           prev.map((s) =>
-            s.id === session.id ? { ...s, pesertaCount: s.pesertaCount + 1 } : s
+            s.id === session.id
+              ? data?.session || { ...s, pesertaCount: s.pesertaCount + 1 }
+              : s
           )
         );
         setJoinedSessionIds((prev) => [...prev, session.id]);
@@ -656,7 +825,14 @@ export default function App() {
 
   const handleLeaveSession = async (sessionId: string) => {
     try {
-      await fetch(`/api/sessions/${sessionId}/leave`, { method: 'POST' });
+      await fetch(`/api/sessions/${sessionId}/leave`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-RuangBareng-Uid': user.uid,
+        },
+        body: JSON.stringify({ userId: user.uid, userName: user.nama }),
+      });
     } catch {
       // Ignore
     }
@@ -673,7 +849,26 @@ export default function App() {
 
   const handleCancelSession = async (sessionId: string) => {
     try {
-      await fetch(`/api/sessions/${sessionId}`, { method: 'DELETE' });
+      const res = await fetch(
+        `/api/sessions/${sessionId}?userId=${encodeURIComponent(user.uid)}`,
+        {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-RuangBareng-Uid': user.uid,
+          },
+          body: JSON.stringify({ userId: user.uid }),
+        }
+      );
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        showToast(errData.error || 'Hanya host sesi yang dapat membatalkan sesi ini.');
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (Array.isArray(data?.notifications)) {
+        setNotifications(data.notifications);
+      }
     } catch {
       // Ignore
     }
@@ -750,10 +945,15 @@ export default function App() {
       const token = getCachedGoogleAccessToken() || (await requestGoogleCalendarToken());
       await createGoogleCalendarEventDirect(calendarConfirmSession, token);
       showToast('Jadwal sesi berhasil disimpan langsung ke Google Calendar kamu!');
-    } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : 'Gagal menyimpan ke Google Calendar';
-      showToast(msg);
+    } catch {
+      const link = document.createElement('a');
+      link.href = generateGoogleCalendarUrl(calendarConfirmSession);
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast('Membuka jadwal sesi di Google Calendar (@ui.ac.id)...');
     } finally {
       setCalendarSyncing(false);
       setCalendarConfirmSession(null);
@@ -785,6 +985,7 @@ export default function App() {
             {(
               [
                 { path: '/dashboard', label: 'Dashboard' },
+                { path: '/kurikulum', label: 'Kurikulum' },
                 { path: '/buat-sesi', label: 'Buat Sesi' },
                 { path: '/join-sesi', label: 'Cari Sesi' },
                 { path: '/sesi-saya', label: 'Sesi Saya' },
@@ -811,7 +1012,6 @@ export default function App() {
         </div>
 
         <div className="flex items-center gap-2.5">
-
           {/* Mode Badge Switcher */}
           <button
             type="button"
@@ -941,6 +1141,36 @@ export default function App() {
             </div>
           </button>
         </div>
+      </div>
+
+      {/* Mobile Navigation Bar */}
+      <div className="md:hidden border-t border-light-surface-high bg-light-surface-lowest px-4 py-2 flex items-center gap-1.5 overflow-x-auto">
+        {(
+          [
+            { path: '/dashboard', label: 'Dashboard' },
+            { path: '/kurikulum', label: 'Kurikulum' },
+            { path: '/buat-sesi', label: 'Buat Sesi' },
+            { path: '/join-sesi', label: 'Cari Sesi' },
+            { path: '/sesi-saya', label: 'Sesi Saya' },
+            { path: '/profil', label: 'Profil' },
+          ] as const
+        ).map((navItem) => {
+          const isActive = route === navItem.path;
+          return (
+            <button
+              key={navItem.path}
+              type="button"
+              onClick={() => navigate(navItem.path)}
+              className={`px-3 py-1.5 rounded-lg font-label text-xs whitespace-nowrap transition-colors cursor-pointer ${
+                isActive
+                  ? 'font-semibold text-light-primary bg-light-primary-container/70'
+                  : 'font-medium text-light-on-surface-variant hover:text-light-on-surface'
+              }`}
+            >
+              {navItem.label}
+            </button>
+          );
+        })}
       </div>
     </header>
   );
@@ -1149,8 +1379,8 @@ export default function App() {
               <h2 className="font-headline font-bold text-2xl text-light-on-surface tracking-tight">
                 Masuk ke RuangBareng
               </h2>
-              <p className="font-body text-sm text-light-on-surface-variant mt-1">
-                Gunakan akun Google <span className="font-mono font-semibold text-light-primary">@ui.ac.id</span> untuk mulai berkolaborasi.
+              <p className="font-body text-sm text-light-on-surface-variant mt-1.5 leading-relaxed">
+                Gunakan akun resmi <span className="font-semibold text-light-primary">SSO Universitas Indonesia</span> atau <span className="font-semibold text-light-primary">Google @ui.ac.id</span> untuk mulai berkolaborasi.
               </p>
             </div>
 
@@ -1163,45 +1393,85 @@ export default function App() {
               </div>
             )}
 
-            {/* Primary Google OAuth Button with Official 4-Color Google Logo */}
-            <button
-              type="button"
-              onClick={handleGoogleOAuthPopupLogin}
-              className="w-full py-3.5 px-5 rounded-xl bg-light-primary hover:bg-light-on-primary-container text-white font-label font-semibold text-sm flex items-center justify-center gap-3.5 transition-all cursor-pointer btn-magnetic shadow-sm"
-            >
-              <span className="w-7 h-7 rounded-lg bg-white flex items-center justify-center shrink-0 shadow-2xs">
-                <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    fill="#4285F4"
-                    d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v2.98h3.86c2.26-2.09 3.56-5.17 3.56-8.8z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-2.98c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M5.27 14.31c-.25-.72-.38-1.49-.38-2.31s.14-1.59.38-2.31V6.6H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.4l3.98-3.09z"
-                  />
-                  <path
-                    fill="#EA4335"
-                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.6l3.98 3.09c.95-2.85 3.6-4.94 6.73-4.94z"
-                  />
-                </svg>
-              </span>
-              <span className="whitespace-nowrap">Masuk dengan Google (@ui.ac.id)</span>
-            </button>
+            {/* Official SSO UI & Google @ui.ac.id Sign-In Actions */}
+            <div className="space-y-3">
+              {/* Primary Official SSO Universitas Indonesia Button */}
+              <button
+                type="button"
+                onClick={handleStartCasSsoLogin}
+                disabled={isLoggingIn}
+                className="w-full py-3.5 px-5 rounded-xl bg-light-primary hover:bg-light-on-primary-container text-white font-label font-semibold text-sm flex items-center justify-center gap-3 transition-all cursor-pointer btn-magnetic shadow-sm disabled:opacity-60"
+              >
+                <img
+                  src="/assets/aistudio/logo_a3dba2ce.png"
+                  alt=""
+                  className="w-5 h-5 object-contain shrink-0"
+                  referrerPolicy="no-referrer"
+                />
+                <span className="whitespace-nowrap">
+                  {isLoggingIn
+                    ? 'Menghubungkan ke SSO UI...'
+                    : 'Masuk dengan SSO Universitas Indonesia'}
+                </span>
+              </button>
 
-            {/* Minimal Abstracted Step Strip */}
-            <div className="mt-6 pt-5 border-t border-light-surface-high flex items-center justify-between text-xs font-mono text-light-on-surface-variant">
+              {/* Secondary Google @ui.ac.id Button */}
+              <button
+                type="button"
+                onClick={handleGoogleOAuthPopupLogin}
+                disabled={isLoggingIn}
+                className="w-full py-3 px-5 rounded-xl bg-light-surface hover:bg-light-surface-low border border-light-outline-variant text-light-on-surface font-label font-semibold text-xs sm:text-sm flex items-center justify-center gap-3 transition-all cursor-pointer disabled:opacity-60"
+              >
+                <span className="w-6 h-6 rounded-md bg-white border border-light-outline-variant/60 flex items-center justify-center shrink-0">
+                  <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="#4285F4"
+                      d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v2.98h3.86c2.26-2.09 3.56-5.17 3.56-8.8z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-2.98c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.27 14.31c-.25-.72-.38-1.49-.38-2.31s.14-1.59.38-2.31V6.6H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.4l3.98-3.09z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.6l3.98 3.09c.95-2.85 3.6-4.94 6.73-4.94z"
+                    />
+                  </svg>
+                </span>
+                <span className="whitespace-nowrap">
+                  Masuk dengan Google (@ui.ac.id)
+                </span>
+              </button>
+            </div>
+
+            {/* Quick Link to Explore Official Curriculum (SI · IK · KA) */}
+            <div className="mt-5 pt-4 border-t border-light-surface-high flex items-center justify-between gap-2">
+              <span className="font-label text-xs text-light-on-surface-variant">
+                Katalog Mata Kuliah Fasilkom UI
+              </span>
+              <button
+                type="button"
+                onClick={() => navigate('/kurikulum')}
+                className="font-label font-semibold text-xs text-light-primary hover:underline cursor-pointer"
+              >
+                Lihat Kurikulum (SI · IK · KA)
+              </button>
+            </div>
+
+            {/* Minimal Step Strip */}
+            <div className="mt-4 pt-4 border-t border-light-surface-high flex items-center justify-between text-xs font-label text-light-on-surface-variant">
               <span className="inline-flex items-center gap-1.5 font-semibold text-light-primary">
                 <span className="w-2 h-2 rounded-full bg-light-primary"></span>
-                1. Google SSO
+                1. Masuk Akun UI
               </span>
               <span className="w-1 h-1 rounded-full bg-light-outline-variant"></span>
               <span>2. Profil Prodi</span>
               <span className="w-1 h-1 rounded-full bg-light-outline-variant"></span>
-              <span>3. Ruang Sesi</span>
+              <span>3. Ruang Belajar</span>
             </div>
           </div>
         </div>
@@ -2142,6 +2412,22 @@ export default function App() {
     const filteredSessions = sessions.filter((s) => {
       if (s.isDropIn) return false;
       if (joinModeFilter !== 'ALL' && s.mode !== joinModeFilter) return false;
+      if (joinJurusanFilter !== 'ALL' && s.jurusan !== joinJurusanFilter) return false;
+      if (joinLabOrClusterFilter !== 'ALL') {
+        const matchedCurriculumCourse = ALL_CURRICULUM_2024_COURSES.find(
+          (c) =>
+            c.course_name.toLowerCase() === s.courseNama.toLowerCase() &&
+            (joinJurusanFilter === 'ALL' ||
+              c.program_id === (joinJurusanFilter === 'AI' ? 'KA' : joinJurusanFilter))
+        );
+        if (!matchedCurriculumCourse) return false;
+        const matchesLab = matchedCurriculumCourse.laboratories.includes(
+          joinLabOrClusterFilter
+        );
+        const matchesCluster =
+          matchedCurriculumCourse.course_group === joinLabOrClusterFilter;
+        if (!matchesLab && !matchesCluster) return false;
+      }
       if (joinOnlyAvailable && s.pesertaCount >= s.kapasitasMax) return false;
       if (selectedCampusSpotId) {
         const loc = s.lokasi.toLowerCase();
@@ -2169,6 +2455,25 @@ export default function App() {
       return true;
     });
 
+    const labAndClusterOptions: Array<{ code: string; label: string }> = [
+      ...SI_LABORATORIES.map((l) => ({
+        code: l.code,
+        label: `Lab SI · ${l.code} (${l.name})`,
+      })),
+      ...IK_LABORATORIES.filter(
+        (ikLab) => !SI_LABORATORIES.some((siLab) => siLab.code === ikLab.code)
+      ).map((l) => ({
+        code: l.code,
+        label: `Lab IK · ${l.code} (${l.name})`,
+      })),
+      ...(PROGRAM_CURRICULUM_SUMMARIES.KA.credit_composition.ka_clusters || []).map(
+        (c) => ({
+          code: c.group_code,
+          label: `Rumpun KA · ${c.group_label}`,
+        })
+      ),
+    ];
+
     return (
       <div className="min-h-screen flex flex-col bg-light-surface">
         {renderNavbar()}
@@ -2183,7 +2488,7 @@ export default function App() {
                 Cari &amp; Join Sesi Belajar
               </h1>
               <p className="font-body text-sm text-light-on-surface-variant mt-1">
-                Pilih tanggal di kalender atau filter mata kuliah untuk melihat sesi belajar yang masih tersedia.
+                Pilih tanggal di kalender atau filter mata kuliah, jurusan, dan laboratorium kurikulum untuk melihat sesi belajar yang tersedia.
               </p>
             </div>
 
@@ -2261,8 +2566,8 @@ export default function App() {
             />
           </div>
 
-          {/* Search & Filter Strip */}
-          <div className="bg-light-surface-lowest border border-light-outline-variant rounded-xl p-4 mb-6 animate-entrance delay-1">
+          {/* Search & Curriculum Filter Strip */}
+          <div className="bg-light-surface-lowest border border-light-outline-variant rounded-xl p-4 mb-6 space-y-3 animate-entrance delay-1">
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
               <div className="md:col-span-5 relative">
                 <input
@@ -2309,6 +2614,58 @@ export default function App() {
                 </button>
               </div>
             </div>
+
+            {/* Integrated Curriculum Filter Row: Program Studi (SI, IK, KA) & Laboratorium / Rumpun KA */}
+            <div className="pt-3 border-t border-light-surface-high flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-mono text-[11px] font-semibold text-light-on-surface-variant mr-1">
+                  KURIKULUM PRODI:
+                </span>
+                {(
+                  [
+                    { id: 'ALL' as const, label: 'Semua Prodi' },
+                    { id: 'SI' as const, label: 'SI (Sistem Informasi)' },
+                    { id: 'IK' as const, label: 'IK (Ilmu Komputer)' },
+                    { id: 'AI' as const, label: 'KA (Kecerdasan Artifisial)' },
+                  ]
+                ).map((prodiChip) => (
+                  <button
+                    key={prodiChip.id}
+                    type="button"
+                    onClick={() => setJoinJurusanFilter(prodiChip.id)}
+                    className={`px-2.5 py-1 rounded-lg font-label text-xs font-semibold cursor-pointer transition-colors ${
+                      joinJurusanFilter === prodiChip.id
+                        ? 'bg-light-primary text-white'
+                        : 'bg-light-surface text-light-on-surface-variant border border-light-outline-variant hover:text-light-on-surface'
+                    }`}
+                  >
+                    {prodiChip.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor="join-lab-cluster-select"
+                  className="font-mono text-[11px] font-semibold text-light-on-surface-variant whitespace-nowrap"
+                >
+                  LAB / RUMPUN:
+                </label>
+                <select
+                  id="join-lab-cluster-select"
+                  value={joinLabOrClusterFilter}
+                  onChange={(e) => setJoinLabOrClusterFilter(e.target.value)}
+                  className="px-3 py-1.5 rounded-lg bg-light-surface border border-light-outline-variant text-xs text-light-on-surface focus:outline-hidden focus:border-light-primary"
+                >
+                  <option value="ALL">Semua Laboratorium &amp; Rumpun</option>
+                  {labAndClusterOptions.map((opt) => (
+                    <option key={opt.code} value={opt.code}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
           </div>
 
           {/* Main Grid: Calendar (4 Cols) + Session Cards (8 Cols) */}
@@ -2317,10 +2674,10 @@ export default function App() {
             <aside className="lg:col-span-4 bg-light-surface-lowest border border-light-outline-variant rounded-2xl p-5 animate-entrance delay-2">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="font-headline font-bold text-base text-light-on-surface">
-                  April 2026
+                  Kalender Sesi
                 </h2>
                 <span className="font-mono text-xs text-light-primary font-semibold">
-                  Minggu ke-9
+                  Jadwal Aktif
                 </span>
               </div>
 
@@ -2377,6 +2734,8 @@ export default function App() {
                   onClick={() => {
                     setJoinSelectedDay(null);
                     setJoinModeFilter('ALL');
+                    setJoinJurusanFilter('ALL');
+                    setJoinLabOrClusterFilter('ALL');
                     setJoinSearchQuery('');
                     setSelectedCampusSpotId(null);
                   }}
@@ -2838,6 +3197,11 @@ export default function App() {
               <button
                 type="button"
                 onClick={async () => {
+                  try {
+                    window.sessionStorage.removeItem('ruangbareng_session_user');
+                  } catch {
+                    // Ignore storage error
+                  }
                   await auth.signOut().catch(() => {});
                   await fetch('/auth/logout', { method: 'POST' }).catch(() => {});
                   showToast('Kamu telah keluar dari sesi akun RuangBareng.');
@@ -3163,7 +3527,7 @@ export default function App() {
               Kembali ke Daftar Sesi
             </button>
             <span className="font-mono text-xs text-semantic-on-success-container bg-semantic-success-container px-2.5 py-1 rounded-md font-semibold">
-              ● WebSocket Live Terhubung
+              ● Ruang Belajar Aktif
             </span>
           </div>
 
@@ -3227,7 +3591,7 @@ export default function App() {
                     <a
                       href={
                         activeSession.mode === 'online'
-                          ? activeSession.lokasi
+                          ? sanitizeOnlineMeetingUrl(activeSession.lokasi)
                           : buildOfflineSessionMapsUrl(activeSession)
                       }
                       target="_blank"
@@ -4014,12 +4378,20 @@ export default function App() {
 
       {/* Mandatory Google Workspace Calendar Confirmation Modal */}
       {calendarConfirmSession && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="calendar-confirm-modal-title"
+        >
           <div className="bg-white border border-light-outline-variant rounded-2xl max-w-md w-full p-6 shadow-xl animate-modal-spring">
             <span className="font-mono text-xs font-semibold text-light-primary uppercase block mb-1">
               KONFIRMASI GOOGLE CALENDAR
             </span>
-            <h3 className="font-headline font-bold text-lg text-light-on-surface mb-2">
+            <h3
+              id="calendar-confirm-modal-title"
+              className="font-headline font-bold text-lg text-light-on-surface mb-2"
+            >
               Tambahkan Jadwal Sesi ke Kalender?
             </h3>
             <p className="text-xs text-light-on-surface-variant leading-relaxed mb-4">
@@ -4094,6 +4466,30 @@ export default function App() {
         {route === '/login' && renderLoginPage()}
         {route === '/pilih-mode' && renderPilihModePage()}
         {route === '/dashboard' && renderDashboardPage()}
+        {route === '/kurikulum' && (
+          <div className="min-h-screen flex flex-col bg-light-surface">
+            {renderNavbar()}
+            <CurriculumExplorerPage
+              onOpenPythonInspector={() => setIsPythonModalOpen(true)}
+              onCreateSessionForCourse={(courseName, programId) => {
+                const jurusanCode: JurusanCode =
+                  programId === 'KA' ? 'AI' : programId;
+                setFormJurusanFilter(jurusanCode);
+                setFormCourseSearch(courseName);
+                const matched = FASILKOM_COURSES.find(
+                  (c) => c.nama === courseName && c.jurusan === jurusanCode
+                );
+                if (matched) {
+                  setFormSelectedCourseKode(matched.kode);
+                }
+                navigate('/buat-sesi');
+                showToast(
+                  `Mata kuliah "${courseName}" dipilih untuk sesi belajar baru.`
+                );
+              }}
+            />
+          </div>
+        )}
         {route === '/buat-sesi' && renderBuatSesiPage()}
         {route === '/join-sesi' && renderJoinSesiPage()}
         {route === '/sesi-saya' && renderSesiSayaPage()}

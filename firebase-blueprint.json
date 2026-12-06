@@ -2,11 +2,11 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Profil pribadi mahasiswa Fasilkom UI (@ui.ac.id)",
+      "description": "Profil pribadi mahasiswa Fasilkom UI yang terverifikasi",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "email": { "type": "string", "maxLength": 120, "pattern": "^[a-zA-Z0-9._%+\\-]+@ui\\.ac\\.id$" },
+        "email": { "type": "string", "minLength": 5, "maxLength": 254 },
         "nama": { "type": "string", "minLength": 1, "maxLength": 100 },
         "prodi": { "type": "string", "enum": ["SI", "IK", "AI"], "maxLength": 10 },
         "angkatan": { "type": "number" },
@@ -18,6 +18,22 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "email", "nama", "prodi", "angkatan", "mode_terakhir", "streak_hari", "total_jam_belajar", "helpful_count", "createdAt", "updatedAt"]
+    },
+    "SsoVerificationRecord": {
+      "title": "SsoVerificationRecord",
+      "description": "Catatan otorisasi dan klaim identitas CAS SSO UI yang hanya dapat ditulis oleh backend server (read-only bagi client)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "casUsername": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "ui_sso_verified": { "type": "boolean" },
+        "auth_method": { "type": "string", "enum": ["ui_sso_cas", "google_oauth"], "maxLength": 32 },
+        "ui_member_type": { "type": "string", "enum": ["mahasiswa", "dosen", "tenaga_kependidikan", "tamu"], "maxLength": 32 },
+        "ui_faculty": { "type": "string", "maxLength": 64 },
+        "ui_study_program": { "type": "string", "enum": ["SI", "IK", "AI", "OTHER"], "maxLength": 16 },
+        "verifiedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "casUsername", "ui_sso_verified", "auth_method", "verifiedAt"]
     },
     "StudySession": {
       "title": "StudySession",
@@ -94,6 +110,10 @@
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
       "description": "Dokumen profil pribadi mahasiswa Fasilkom UI (PII diisolasi hanya untuk pemilik dokumen)"
+    },
+    "/sso_verifications/{userId}": {
+      "schema": { "$ref": "#/entities/SsoVerificationRecord" },
+      "description": "Catatan verifikasi CAS SSO UI & otorisasi yang dikelola server (client tidak memiliki akses tulis)"
     },
     "/sessions/{sessionId}": {
       "schema": { "$ref": "#/entities/StudySession" },

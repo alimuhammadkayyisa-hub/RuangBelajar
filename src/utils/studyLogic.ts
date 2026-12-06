@@ -1,5 +1,5 @@
 import { FASILKOM_COURSES, FASILKOM_CAMPUS_SPOTS, type CourseItem, type JurusanCode } from '../data/courses.ts';
-import { isRegisteredFasilkomEmail } from '../data/allowedEmails.ts';
+import { isEmailStringSufficientForAuth, isUiEmailSyntaxOnly } from '../data/allowedEmails.ts';
 
 export type SessionMode = 'online' | 'offline';
 export type SessionVibe = 'lagu' | 'mute' | 'diskusi';
@@ -65,11 +65,14 @@ export interface SpacedReviewItem {
 }
 
 /**
- * 1. Strict @ui.ac.id Email Domain & Registered Fasilkom Student Whitelist Validation
+ * 1. Security Invariant: An unverified email string is NEVER sufficient for authentication.
+ * Always returns false unless verified through backend CAS SSO UI ticket validation.
  */
 export function isValidUiEmail(email: string): boolean {
-  return isRegisteredFasilkomEmail(email);
+  return isEmailStringSufficientForAuth(email);
 }
+
+export { isUiEmailSyntaxOnly };
 
 /**
  * 2. Filter Courses by Jurusan and Search Query
@@ -411,3 +414,24 @@ export function buildOfflineSessionMapsUrl(session: {
   const resolved = resolveSpotCoordinates(session.lokasi);
   return `https://www.google.com/maps/search/?api=1&query=${resolved.lat.toFixed(6)},${resolved.lng.toFixed(6)}`;
 }
+
+/**
+ * 11. Sanitize Online Meeting URL (Strict HTTP/HTTPS Scheme Validation)
+ * Prevents javascript:, data:, or vbscript: URI injection in online session links.
+ */
+export function sanitizeOnlineMeetingUrl(rawUrl: string): string {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) {
+    return 'https://meet.google.com';
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+  } catch {
+    // Fall through to safe default
+  }
+  return 'https://meet.google.com';
+}
+
