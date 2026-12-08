@@ -141,6 +141,31 @@ class TestRuangBarengPythonBackend(unittest.TestCase):
         self.assertIn("BEGIN:VCALENDAR", ics)
         self.assertIn("Struktur Data & Algoritma", ics)
 
+    def test_campus_spot_status_five_locations(self) -> None:
+        spots = calculate_campus_spot_status([
+            {
+                "id": "s1",
+                "mode": "offline",
+                "status": "aktif",
+                "lokasi": "Pndar All Day",
+                "pesertaCount": 4,
+            },
+            {
+                "id": "s2",
+                "mode": "offline",
+                "status": "aktif",
+                "lokasi": "Kylau Common Space",
+                "pesertaCount": 3,
+            },
+        ])
+        self.assertEqual(len(spots), 5)
+        names = {s["nama"]: (s["lat"], s["lng"], s["activeSessionCount"]) for s in spots}
+        self.assertEqual(names["Gedung Baru Fasilkom UI"], (-6.370312086661003, 106.82706152254565, 0))
+        self.assertEqual(names["Gedung Lama Fasilkom UI"], (-6.36445435415899, 106.82873451735023, 0))
+        self.assertEqual(names["Perpustakaan UI"], (-6.365012620895642, 106.82934887966377, 0))
+        self.assertEqual(names["Kylau Common Space"], (-6.368425867319048, 106.81856399481192, 1))
+        self.assertEqual(names["Pndar All Day"], (-6.367541253906704, 106.81891452549657, 1))
+
 
 if __name__ == "__main__":
     unittest.main()

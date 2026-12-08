@@ -11,14 +11,19 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Require cryptographically verified @ui.ac.id identity (or server-created SSO verification record)
-    function isVerifiedUser() {
-      return isSignedIn() && (
-        (request.auth.token.email_verified == true &&
-         request.auth.token.email is string &&
-         request.auth.token.email.matches('^[a-zA-Z0-9._%+\\-]+@([a-zA-Z0-9\\-]+\\.)*ui\\.ac\\.id$|^[a-zA-Z0-9._%+\\-]+@ui\\.ac\\.id$')) ||
-        exists(/databases/$(database)/documents/sso_verifications/$(request.auth.uid))
+    function isAllowedUiOrDevEmail(email) {
+      return email is string && (
+        email.matches('^[a-zA-Z0-9._%+\\-]+@([a-zA-Z0-9\\-]+\\.)*ui\\.ac\\.id$|^[a-zA-Z0-9._%+\\-]+@ui\\.ac\\.id$') ||
+        email == 'alimuhammadkayyisa@gmail.com' ||
+        email == 'sophiecaprianti@gmail.com'
       );
+    }
+
+    // Require cryptographically verified Google OAuth @ui.ac.id identity (or whitelisted developer email)
+    function isVerifiedUser() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        isAllowedUiOrDevEmail(request.auth.token.email);
     }
 
     function isValidId(id) {
@@ -49,7 +54,7 @@ service cloud.firestore {
       data.uid == request.auth.uid &&
       data.email is string && data.email.size() >= 5 && data.email.size() <= 254 &&
       data.email == request.auth.token.email &&
-      data.email.matches('^[a-zA-Z0-9._%+\\-]+@([a-zA-Z0-9\\-]+\\.)*ui\\.ac\\.id$|^[a-zA-Z0-9._%+\\-]+@ui\\.ac\\.id$') &&
+      isAllowedUiOrDevEmail(data.email) &&
       data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 100 &&
       data.prodi is string && data.prodi.size() >= 2 && data.prodi.size() <= 10 &&
       (data.prodi == 'SI' || data.prodi == 'IK' || data.prodi == 'AI') &&
@@ -150,6 +155,79 @@ service cloud.firestore {
       data.createdAt is timestamp;
     }
 
+    function isValidSessionMaterial(data) {
+      return data.keys().hasAll([
+        'id', 'sessionId', 'uploaderId', 'uploaderName',
+        'type', 'category', 'title', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'sessionId', 'uploaderId', 'uploaderName',
+        'type', 'category', 'title', 'fileName', 'mimeType',
+        'fileSizeBytes', 'downloadUrl', 'externalUrl', 'createdAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.sessionId) &&
+      isValidId(data.uploaderId) &&
+      data.uploaderId == request.auth.uid &&
+      data.uploaderName is string && data.uploaderName.size() >= 1 && data.uploaderName.size() <= 100 &&
+      data.type is string && (data.type == 'file' || data.type == 'link') &&
+      data.category is string && data.category.size() >= 2 && data.category.size() <= 24 &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+      (!('fileName' in data) || (data.fileName is string && data.fileName.size() <= 160)) &&
+      (!('mimeType' in data) || (data.mimeType is string && data.mimeType.size() <= 120)) &&
+      (!('fileSizeBytes' in data) || (data.fileSizeBytes is int && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 15728640)) &&
+      (!('downloadUrl' in data) || (data.downloadUrl is string && data.downloadUrl.size() <= 500)) &&
+      (!('externalUrl' in data) || (data.externalUrl is string && data.externalUrl.size() <= 500 && data.externalUrl.matches('^https?://.*'))) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidAiMode(mode) {
+      return mode is string && mode.size() >= 4 && mode.size() <= 20 &&
+        (mode == 'EXPLAIN' || mode == 'PRACTICE' || mode == 'QUIZ' || mode == 'DEBUG' || mode == 'SUMMARIZE' || mode == 'ASK_ANYTHING');
+    }
+
+    function isValidAiConversation(data) {
+      return data.keys().hasAll([
+        'id', 'userId', 'title', 'courseKode', 'courseNama',
+        'mode', 'language', 'totalTokensEstimated', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'userId', 'title', 'courseKode', 'courseNama',
+        'mode', 'language', 'totalTokensEstimated', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.userId) &&
+      data.userId == request.auth.uid &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+      data.courseKode is string && data.courseKode.size() >= 2 && data.courseKode.size() <= 24 &&
+      data.courseNama is string && data.courseNama.size() >= 2 && data.courseNama.size() <= 120 &&
+      isValidAiMode(data.mode) &&
+      data.language is string && data.language.size() == 2 && (data.language == 'id' || data.language == 'en') &&
+      data.totalTokensEstimated is int && data.totalTokensEstimated >= 0 && data.totalTokensEstimated <= 10000000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAiMessage(data) {
+      return data.keys().hasAll([
+        'id', 'conversationId', 'userId', 'role', 'content', 'mode', 'language', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'conversationId', 'userId', 'role', 'content', 'mode', 'language', 'providerId', 'model', 'createdAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.conversationId) &&
+      isValidId(data.userId) &&
+      data.userId == request.auth.uid &&
+      data.role is string && data.role.size() >= 4 && data.role.size() <= 16 && (data.role == 'user' || data.role == 'assistant') &&
+      data.content is string && data.content.size() >= 1 && data.content.size() <= 24000 &&
+      isValidAiMode(data.mode) &&
+      data.language is string && data.language.size() == 2 && (data.language == 'id' || data.language == 'en') &&
+      (!('providerId' in data) || (data.providerId is string && data.providerId.size() <= 32)) &&
+      (!('model' in data) || (data.model is string && data.model.size() <= 100)) &&
+      data.createdAt is timestamp;
+    }
+
     // 1. User Profiles (PII Isolated to Owner Only; No Self-Assigned Roles/Claims)
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
@@ -172,15 +250,6 @@ service cloud.firestore {
           incoming().diff(existing()).affectedKeys().hasOnly(['mode_terakhir', 'updatedAt']) ||
           incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'prodi', 'angkatan', 'mode_terakhir', 'streak_hari', 'total_jam_belajar', 'helpful_count', 'updatedAt'])
         );
-      allow delete: if false;
-    }
-
-    // 1B. Server-Managed SSO UI Verification & Authorization Records (Strictly Read-Only for Clients)
-    match /sso_verifications/{userId} {
-      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
-      allow list: if false;
-      allow create: if false;
-      allow update: if false;
       allow delete: if false;
     }
 
@@ -242,6 +311,28 @@ service cloud.firestore {
           isValidId(goalId) &&
           existing().userId == request.auth.uid;
       }
+
+      // 3B. Subcollection: Shared Session Materials (Master Gate checks parent session exists and is active)
+      match /materials/{materialId} {
+        allow get: if isSignedIn() && isValidId(sessionId) && isValidId(materialId) &&
+          exists(/databases/$(database)/documents/sessions/$(sessionId));
+        allow list: if isSignedIn() && resource.data.sessionId == sessionId;
+        allow create: if isVerifiedUser() &&
+          isValidId(sessionId) &&
+          isValidId(materialId) &&
+          isValidSessionMaterial(incoming()) &&
+          incoming().id == materialId &&
+          incoming().sessionId == sessionId &&
+          incoming().uploaderId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          get(/databases/$(database)/documents/sessions/$(sessionId)).data.status == 'aktif';
+        allow update: if false;
+        allow delete: if isVerifiedUser() &&
+          isValidId(sessionId) &&
+          isValidId(materialId) &&
+          (existing().uploaderId == request.auth.uid ||
+            get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid);
+      }
     }
 
     // 4. Favorite Partners
@@ -266,6 +357,51 @@ service cloud.firestore {
         incoming().createdAt == request.time;
       allow update: if false;
       allow delete: if isVerifiedUser() && isValidId(logId) && existing().userId == request.auth.uid;
+    }
+
+    // 6. RuangBareng AI Tutor Conversations (Strict Owner Isolation)
+    match /ai_conversations/{conversationId} {
+      allow get: if isSignedIn() && isValidId(conversationId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(conversationId) &&
+        isValidAiConversation(incoming()) &&
+        incoming().id == conversationId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(conversationId) &&
+        isValidAiConversation(incoming()) &&
+        existing().userId == request.auth.uid &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'mode', 'language', 'totalTokensEstimated', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(conversationId) && existing().userId == request.auth.uid;
+
+      // 6B. Subcollection: AI Tutor Messages (Master Gate verifies parent conversation belongs to user)
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(conversationId) && isValidId(messageId) &&
+          get(/databases/$(database)/documents/ai_conversations/$(conversationId)).data.userId == request.auth.uid;
+        allow list: if isSignedIn() &&
+          resource.data.conversationId == conversationId &&
+          resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          isValidAiMessage(incoming()) &&
+          incoming().id == messageId &&
+          incoming().conversationId == conversationId &&
+          incoming().createdAt == request.time &&
+          get(/databases/$(database)/documents/ai_conversations/$(conversationId)).data.userId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isVerifiedUser() &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          existing().userId == request.auth.uid &&
+          get(/databases/$(database)/documents/ai_conversations/$(conversationId)).data.userId == request.auth.uid;
+      }
     }
   }
 }

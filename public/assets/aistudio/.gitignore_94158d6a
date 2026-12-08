@@ -1,0 +1,13 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+.ruangbareng-uploads/
+.ruangbareng-ai-config.json
+.ruangbareng-ai-store.json
+.ruangbareng-runtime-store.json
+.playwright-cli/

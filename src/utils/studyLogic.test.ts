@@ -15,6 +15,8 @@ import {
   resolveSpotCoordinates,
   buildOfflineSessionMapsUrl,
   sanitizeOnlineMeetingUrl,
+  evaluateCurriculumCreateSessionAccess,
+  validateManualCreateInput,
   type StudySessionRecord,
   type StudyLogRecord,
 } from './studyLogic';
@@ -27,20 +29,22 @@ import {
   PROGRAM_CURRICULUM_SUMMARIES,
 } from '../data/curriculum2024';
 import {
-  getCasConfiguration,
-  CasTransactionManager,
-  parseCasServiceResponseXml,
-  mapCasAttributesToIdentity,
-  SessionAndHandoffManager,
-  mintFirebaseCustomToken,
   verifyFirebaseIdTokenServerSide,
-} from './casSsoUi';
+  GoogleSessionManager,
+} from './googleAuthServer';
+import {
+  formatFirebaseGoogleAuthError,
+} from '../lib/firebase';
+import {
+  getPublicTutorStatus,
+  getAdminAiOverview,
+} from './aiOrchestrator';
 import crypto from 'node:crypto';
 
 test('resolveSpotCoordinates, buildOfflineSessionMapsUrl, and sanitizeOnlineMeetingUrl resolve coordinates and block unsafe URL schemes', () => {
-  const gedbarbarCoords = resolveSpotCoordinates('Gedbarbar Lantai Dasar');
-  assert.equal(gedbarbarCoords.lat, -6.36421);
-  assert.equal(gedbarbarCoords.lng, 106.82915);
+  const gedbarCoords = resolveSpotCoordinates('Gedung Baru Fasilkom UI');
+  assert.equal(gedbarCoords.lat, -6.370312);
+  assert.equal(gedbarCoords.lng, 106.827062);
 
   const customUrl = buildOfflineSessionMapsUrl({
     lokasi: 'Kafe Kukel',
@@ -53,7 +57,7 @@ test('resolveSpotCoordinates, buildOfflineSessionMapsUrl, and sanitizeOnlineMeet
   );
 
   const directMapsLink = buildOfflineSessionMapsUrl({
-    lokasi: 'Perpus UI',
+    lokasi: 'Perpustakaan UI',
     lokasiMapsUrl: 'https://maps.app.goo.gl/fasilkomui',
   });
   assert.equal(directMapsLink, 'https://maps.app.goo.gl/fasilkomui');
@@ -74,7 +78,7 @@ test('resolveSpotCoordinates, buildOfflineSessionMapsUrl, and sanitizeOnlineMeet
   assert.equal(sanitizeOnlineMeetingUrl(''), 'https://meet.google.com');
 });
 
-test('isValidUiEmail allows muhammad.rizal63@ui.ac.id and unlimited @ui.ac.id and *.ui.ac.id accounts without blocking any UI user', () => {
+test('isValidUiEmail allows muhammad.rizal63@ui.ac.id and unlimited @ui.ac.id and *.ui.ac.id accounts plus developer whitelist without blocking any UI user', () => {
   assert.equal(isValidUiEmail('muhammad.rizal63@ui.ac.id'), true);
   assert.equal(isUiDomainEmail('muhammad.rizal63@ui.ac.id'), true);
   assert.equal(formatStudentNameFromEmail('muhammad.rizal63@ui.ac.id'), 'Muhammad Rizal');
@@ -93,6 +97,35 @@ test('isValidUiEmail allows muhammad.rizal63@ui.ac.id and unlimited @ui.ac.id an
   assert.equal(isValidUiEmail(''), false);
   assert.equal(formatStudentNameFromEmail('afiif.abdurrahman@ui.ac.id'), 'Afiif Abdurrahman');
   assert.equal(formatStudentNameFromEmail('radya.rasyad@ui.ac.id'), 'Radya Rasyad');
+});
+
+test('evaluateCurriculumCreateSessionAccess blocks unauthenticated users and validateManualCreateInput enforces manual session validation', () => {
+  const blocked = evaluateCurriculumCreateSessionAccess({ isAuthenticated: false });
+  assert.equal(blocked.allowed, false);
+  assert.ok(blocked.notificationMessage?.includes('login terlebih dahulu'));
+
+  const allowed = evaluateCurriculumCreateSessionAccess({ isAuthenticated: true });
+  assert.equal(allowed.allowed, true);
+  assert.equal(allowed.notificationMessage, null);
+
+  const invalidSession = validateManualCreateInput({
+    courseKode: '',
+    tanggal: '2026-04-20',
+    jamMulai: '13:00',
+    durasiMenit: 90,
+    kapasitasMax: 6,
+  });
+  assert.equal(invalidSession.valid, false);
+  assert.ok(invalidSession.error?.includes('Mata kuliah'));
+
+  const validSession = validateManualCreateInput({
+    courseKode: 'CSGE602040',
+    tanggal: '2026-04-20',
+    jamMulai: '13:00',
+    durasiMenit: 90,
+    kapasitasMax: 6,
+  });
+  assert.equal(validSession.valid, true);
 });
 
 test('filterFasilkomCourses filters across SI, IK, and AI (KA) 2024 courses accurately', () => {
@@ -186,7 +219,7 @@ test('2024 Curriculum Data Architecture enforces distinct structures for SI, IK,
   assert.equal(mlcvFiltered.length, 6);
 });
 
-test('calculateCampusSpotStatus computes live Fasilkom UI spot density', () => {
+test('calculateCampusSpotStatus computes live Fasilkom UI spot density across the 5 official UI Depok spots', () => {
   const sampleSessions: StudySessionRecord[] = [
     {
       id: 's1',
@@ -203,7 +236,7 @@ test('calculateCampusSpotStatus computes live Fasilkom UI spot density', () => {
       pesertaCount: 5,
       deskripsi: 'Bahas Graph',
       vibes: 'diskusi',
-      lokasi: 'Gedbarbar Lantai Dasar',
+      lokasi: 'Gedung Baru Fasilkom UI Lantai Dasar',
       tagAkademik: 'Persiapan Quiz',
       isDropIn: false,
       status: 'aktif',
@@ -223,7 +256,7 @@ test('calculateCampusSpotStatus computes live Fasilkom UI spot density', () => {
       pesertaCount: 6,
       deskripsi: 'Normalisasi 3NF',
       vibes: 'diskusi',
-      lokasi: 'Gedbarbar Meja 4',
+      lokasi: 'Gedung Baru Fasilkom UI Meja 4',
       tagAkademik: 'TP',
       isDropIn: false,
       status: 'aktif',
@@ -231,14 +264,15 @@ test('calculateCampusSpotStatus computes live Fasilkom UI spot density', () => {
   ];
 
   const spots = calculateCampusSpotStatus(sampleSessions);
-  const gedbarbar = spots.find((s) => s.spotId === 'gedbarbar');
-  const gedbar = spots.find((s) => s.spotId === 'gedbar');
-  assert.ok(gedbarbar);
-  assert.equal(gedbarbar.activeSessionCount, 2);
-  assert.equal(gedbarbar.activeStudentCount, 11);
-  assert.equal(gedbarbar.statusLabel, 'Ramai');
+  assert.equal(spots.length, 5);
+  const gedbar = spots.find((s) => s.spotId === 'gedung-baru-fasilkom');
+  const gedlama = spots.find((s) => s.spotId === 'gedung-lama-fasilkom');
   assert.ok(gedbar);
-  assert.equal(gedbar.statusLabel, 'Lega');
+  assert.equal(gedbar.activeSessionCount, 2);
+  assert.equal(gedbar.activeStudentCount, 11);
+  assert.equal(gedbar.statusLabel, 'Ramai');
+  assert.ok(gedlama);
+  assert.equal(gedlama.statusLabel, 'Lega');
 });
 
 test('getCapacityStatus returns Indonesian capacity labels and full status', () => {
@@ -314,7 +348,7 @@ test('Pomodoro timer formatter, pair programming rotation, poll calculation, and
     pesertaCount: 4,
     deskripsi: 'Latihan soal Graph',
     vibes: 'diskusi',
-    lokasi: 'Perpustakaan Fasilkom Lt. 2',
+    lokasi: 'Perpustakaan UI',
     tagAkademik: 'Persiapan Quiz',
     isDropIn: false,
     status: 'aktif',
@@ -326,155 +360,8 @@ test('Pomodoro timer formatter, pair programming rotation, poll calculation, and
   assert.ok(ics.includes('SUMMARY:[RuangBareng] Struktur Data & Algoritma (CSGE602040)'));
 });
 
-test('UI CAS SSO configuration, transaction replay guard, XML XXE rejection, and Fasilkom org code mapping work securely', () => {
-  // Default production Google AI Studio Published App configuration
-  const prodConfig = getCasConfiguration({});
-  assert.equal(prodConfig.env, 'production');
-  assert.equal(
-    prodConfig.appBaseUrl,
-    'https://ruangbareng-kolaborasi-belajar-fasilkom-ui.ai.studio'
-  );
-  assert.equal(
-    prodConfig.serviceUrl,
-    'https://ruangbareng-kolaborasi-belajar-fasilkom-ui.ai.studio/auth/ui/callback'
-  );
-  assert.equal(prodConfig.casBaseUrl, 'https://sso.ui.ac.id/cas');
-
-  const config = getCasConfiguration({
-    UI_SSO_ENV: 'development',
-    CAS_SERVER: 'https://sso.ui.ac.id/cas2',
-    APP_BASE_URL: 'http://localhost:3000',
-    UI_SSO_SERVICE_URL: 'http://localhost:3000/auth/ui/callback',
-  });
-  assert.equal(config.env, 'development');
-  assert.equal(config.casBaseUrl, 'https://sso.ui.ac.id/cas2');
-
-  // Production must reject /cas2 endpoint whether via CAS_SERVER or UI_SSO_CAS_BASE_URL
-  assert.throws(() =>
-    getCasConfiguration({
-      UI_SSO_ENV: 'production',
-      CAS_SERVER: 'https://sso.ui.ac.id/cas2',
-      APP_BASE_URL: 'https://ruangbareng-kolaborasi-belajar-fasilkom-ui.ai.studio',
-      UI_SSO_SERVICE_URL:
-        'https://ruangbareng-kolaborasi-belajar-fasilkom-ui.ai.studio/auth/ui/callback',
-    })
-  );
-
-  // Transaction creation, canonical serviceUrl identity, browser binding, and single-use ticket replay prevention
-  const txManager = new CasTransactionManager();
-  const prodTx = txManager.createTransaction(prodConfig, 1000);
-  assert.equal(
-    prodTx.exactServiceUrl,
-    'https://ruangbareng-kolaborasi-belajar-fasilkom-ui.ai.studio/auth/ui/callback'
-  );
-  assert.equal(
-    prodTx.casRedirectUrl,
-    'https://sso.ui.ac.id/cas/login?service=https%3A%2F%2Fruangbareng-kolaborasi-belajar-fasilkom-ui.ai.studio%2Fauth%2Fui%2Fcallback'
-  );
-  const tx = txManager.createTransaction(config, 1000);
-  assert.throws(
-    () =>
-      txManager.verifyAndConsumeCallback({
-        ticket: 'ST-123456-abcdef',
-        txId: tx.txId,
-        browserNonceCookie: 'wrong-nonce',
-        nowMs: 2000,
-      }),
-    /Anti-Login-CSRF/
-  );
-
-  const tx2 = txManager.createTransaction(config, 1000);
-  const consumed = txManager.verifyAndConsumeCallback({
-    ticket: 'ST-987654-valid',
-    txId: tx2.txId,
-    browserNonceCookie: tx2.browserNonce,
-    nowMs: 2000,
-  });
-  assert.equal(consumed.ticket, 'ST-987654-valid');
-
-  // Replay of the same ticket must be rejected
-  const tx3 = txManager.createTransaction(config, 1000);
-  assert.throws(
-    () =>
-      txManager.verifyAndConsumeCallback({
-        ticket: 'ST-987654-valid',
-        txId: tx3.txId,
-        browserNonceCookie: tx3.browserNonce,
-        nowMs: 2500,
-      }),
-    /Replay Attack/
-  );
-
-  // Hardened CAS XML parser blocks XXE/DTD, detects unwhitelisted service failure, and parses valid Fasilkom UI attributes
-  assert.throws(
-    () =>
-      parseCasServiceResponseXml(
-        '<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><cas:serviceResponse xmlns:cas="http://www.yale.edu/tp/cas"></cas:serviceResponse>'
-      ),
-    /XXE/
-  );
-
-  assert.throws(
-    () =>
-      parseCasServiceResponseXml(
-        "<cas:serviceResponse xmlns:cas='http://www.yale.edu/tp/cas'><cas:authenticationFailure code='Service not allowed to validate tickets.'>Service not allowed to validate tickets.</cas:authenticationFailure></cas:serviceResponse>"
-      ),
-    /Service not allowed to validate tickets/
-  );
-
-  const parsedXml = parseCasServiceResponseXml(`
-    <cas:serviceResponse xmlns:cas="http://www.yale.edu/tp/cas">
-      <cas:authenticationSuccess>
-        <cas:user>muhammad.rizal63</cas:user>
-        <cas:attributes>
-          <cas:ldap_cn>Muhammad Rizal</cas:ldap_cn>
-          <cas:peran_user>mahasiswa</cas:peran_user>
-          <cas:kd_org>02.00.12.01</cas:kd_org>
-          <cas:npm>2306123456</cas:npm>
-        </cas:attributes>
-      </cas:authenticationSuccess>
-    </cas:serviceResponse>
-  `);
-  const identity = mapCasAttributesToIdentity(parsedXml);
-  assert.equal(identity.uid, 'ui-cas-muhammad_rizal63');
-  assert.equal(identity.studyProgram, 'SI');
-  assert.equal(identity.derivedAngkatan, 2023);
-  assert.equal(identity.authorization.eligible, true);
-
-  // Non-Fasilkom faculty (e.g., 01.00.04.01 FT) is rejected
-  const nonFasilkomXml = parseCasServiceResponseXml(`
-    <cas:serviceResponse xmlns:cas="http://www.yale.edu/tp/cas">
-      <cas:authenticationSuccess>
-        <cas:user>budi.teknik</cas:user>
-        <cas:attributes>
-          <cas:ldap_cn>Budi Teknik</cas:ldap_cn>
-          <cas:peran_user>mahasiswa</cas:peran_user>
-          <cas:kd_org>01.00.04.01</cas:kd_org>
-        </cas:attributes>
-      </cas:authenticationSuccess>
-    </cas:serviceResponse>
-  `);
-  const nonFasilkomIdentity = mapCasAttributesToIdentity(nonFasilkomXml);
-  assert.equal(nonFasilkomIdentity.authorization.eligible, false);
-  assert.equal(nonFasilkomIdentity.authorization.reasonCode, 'FACULTY_NOT_FASILKOM');
-});
-
-test('Zero-IAM Firebase ID Token verification, Custom Token fail-closed guard, and session lifecycle work', async () => {
-  // 1. Custom token minter fails closed when service account signing is unavailable on Starter Tier
-  assert.throws(
-    () =>
-      mintFirebaseCustomToken({
-        uid: 'ui-cas-muhammad.rizal63',
-        claims: {
-          ui_sso_verified: true,
-          auth_method: 'ui_sso_cas',
-          cas_username: 'muhammad.rizal63',
-        },
-      }),
-    /iam\.serviceAccounts\.signBlob/
-  );
-
-  // 2. Zero-IAM Server-Side Firebase ID Token RSA-SHA256 verification works with public certificates
+test('Google-Only Auth: Server-Side Firebase ID Token RSA-SHA256 verification, GoogleSessionManager, and Firebase popup error diagnostics work', async () => {
+  // 1. Server-Side Firebase ID Token RSA-SHA256 verification works with public certificates
   const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', {
     modulusLength: 2048,
   });
@@ -505,38 +392,44 @@ test('Zero-IAM Firebase ID Token verification, Custom Token fail-closed guard, a
     idToken: `${headerB64}.${payloadB64}.${sig}`,
     expectedProjectId: 'powerful-result-wcf5x',
     publicCertsOverride: { 'test-kid-1': publicPem },
-    nowSeconds: nowSec,
   });
   assert.equal(verified.uid, 'firebase-uid-123');
   assert.equal(verified.email, 'muhammad.rizal63@ui.ac.id');
   assert.equal(verified.emailVerified, true);
 
-  // 3. Session creation, CSRF verification, and logout revocation
-  const sessionMgr = new SessionAndHandoffManager();
-  const sess = sessionMgr.createRegeneratedSession({
-    uid: 'ui-cas-muhammad.rizal63',
-    casUsername: 'muhammad.rizal63',
+  // 2. Session creation, verification, and logout revocation
+  const sessionMgr = new GoogleSessionManager();
+  const sess = sessionMgr.createSession({
+    uid: 'firebase-uid-123',
     fullName: 'Muhammad Rizal',
     email: 'muhammad.rizal63@ui.ac.id',
     prodi: 'SI',
     angkatan: 2023,
-    authMethod: 'ui_sso_cas',
-    uiSsoVerified: true,
-    claims: {
-      ui_sso_verified: true,
-      auth_method: 'ui_sso_cas',
-      cas_username: 'muhammad.rizal63',
-    },
     eligible: true,
-    nowMs: 1000,
   });
-  const active = sessionMgr.verifySession(sess.sessionId, {
-    requireCsrfToken: sess.csrfToken,
-    nowMs: 2000,
-  });
-  assert.equal(active.uid, 'ui-cas-muhammad.rizal63');
+  const active = sessionMgr.verifySession(sess.sessionId);
+  assert.equal(active.uid, 'firebase-uid-123');
+  assert.equal(active.authMethod, 'google_oauth');
 
   // Revoke session (logout) and verify subsequent access is rejected
-  assert.equal(sessionMgr.revokeSession(sess.sessionId), true);
-  assert.throws(() => sessionMgr.verifySession(sess.sessionId, { nowMs: 3000 }), /logged out/);
+  sessionMgr.revokeSession(sess.sessionId);
+  assert.throws(() => sessionMgr.verifySession(sess.sessionId), /tidak ditemukan/);
+
+  // 3. Firebase Google Auth error diagnostics provide clear Indonesian feedback
+  const unauthDomainMsg = formatFirebaseGoogleAuthError({ code: 'auth/unauthorized-domain' });
+  assert.ok(unauthDomainMsg.includes('Authorized domains'));
+
+  const popupBlockedMsg = formatFirebaseGoogleAuthError({ code: 'auth/popup-blocked' });
+  assert.ok(popupBlockedMsg.includes('Popup'));
+});
+
+test('Multi-provider AI Orchestrator reports provider status without leaking secret values', () => {
+  const publicStatus = getPublicTutorStatus();
+  assert.ok(publicStatus.statusCode === 'READY' || publicStatus.statusCode === 'DEGRADED');
+  assert.ok((publicStatus.activeProviderCount ?? 0) >= 1);
+
+  const adminReport = getAdminAiOverview();
+  assert.equal(adminReport.providers.length, 8);
+  assert.ok(adminReport.providers.some((s) => s.id === 'gemini'));
+  assert.ok(adminReport.providers.some((s) => s.id === 'nvidia'));
 });

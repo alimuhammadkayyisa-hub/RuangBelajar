@@ -237,21 +237,21 @@ export function CurriculumExplorerPage({
   ).length;
 
   return (
-    <div className="max-w-[1280px] mx-auto px-6 py-8 space-y-8 animate-page-enter">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8 animate-entrance">
       {/* 1. HEADER & PROGRAM STUDI SELECTOR */}
-      <section className="bg-light-surface-lowest border border-light-outline-variant rounded-2xl p-6 sm:p-8">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-6 border-b border-light-surface-high">
+      <section className="bg-pale-shell/60 border-2 border-navy/20 rounded-xl p-6 sm:p-8 shadow-xs">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-6 border-b border-navy/15">
           <div className="max-w-2xl">
-            <p className="font-mono text-xs font-semibold text-light-primary tracking-wide mb-1.5">
-              KURIKULUM AKADEMIK · FASILKOM UNIVERSITAS INDONESIA
+            <p className="font-label text-label-md text-navy mb-1.5">
+              Kurikulum Akademik · Fasilkom Universitas Indonesia
             </p>
             <h1
-              className="font-display font-bold text-2xl sm:text-3xl text-light-on-surface tracking-tight"
+              className="font-display font-bold text-2xl sm:text-3xl text-navy tracking-tight"
               style={{ textWrap: 'balance' }}
             >
               Kurikulum Tiga Program Studi Sarjana Fasilkom UI
             </h1>
-            <p className="font-body text-sm text-light-on-surface-variant mt-2 leading-relaxed">
+            <p className="font-body text-sm text-light-on-primary-container mt-2 leading-relaxed">
               Eksplorasi struktur mata kuliah wajib dan pilihan resmi untuk Sistem Informasi (SI), Ilmu Komputer (IK), dan Kecerdasan Artifisial (KA) sesuai dokumen kurikulum resmi Fasilkom UI.
             </p>
           </div>
@@ -262,8 +262,8 @@ export function CurriculumExplorerPage({
               onClick={() => setShowComparisonMatrix((prev) => !prev)}
               className={`px-4 py-2.5 rounded-xl font-label text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 showComparisonMatrix
-                  ? 'bg-light-primary text-white border-light-primary'
-                  : 'bg-light-surface text-light-on-surface border-light-outline-variant hover:bg-light-surface-low'
+                  ? 'bg-navy text-ivory border-navy'
+                  : 'bg-ivory text-navy border-navy/25 hover:bg-light-surface-container-lowest'
               }`}
             >
               {showComparisonMatrix
@@ -300,10 +300,10 @@ export function CurriculumExplorerPage({
                 key={prog.id}
                 type="button"
                 onClick={() => handleSelectProgram(prog.id)}
-                className={`text-left p-4 rounded-xl border transition-all cursor-pointer ${
+                className={`text-left p-4 rounded-xl border-2 transition-all cursor-pointer ${
                   active
-                    ? 'bg-light-primary text-white border-light-primary shadow-xs'
-                    : 'bg-light-surface text-light-on-surface border-light-outline-variant hover:bg-light-surface-low'
+                    ? 'bg-navy text-ivory border-navy shadow-xs'
+                    : 'bg-ivory text-light-on-surface border-light-outline-variant hover:bg-light-surface-container-lowest'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -311,16 +311,18 @@ export function CurriculumExplorerPage({
                     {prog.title}
                   </span>
                   <span
-                    className={`font-mono text-xs font-semibold tabular-nums ${
-                      active ? 'text-light-primary-container' : 'text-light-primary'
+                    className={`font-mono text-xs font-bold tabular-nums px-2 py-0.5 rounded-md ${
+                      active
+                        ? 'bg-dandelion text-on-dandelion'
+                        : 'bg-pale-shell/60 text-navy'
                     }`}
                   >
                     {prog.id}
                   </span>
                 </div>
                 <p
-                  className={`font-mono text-xs mt-1 ${
-                    active ? 'text-light-primary-container/90' : 'text-light-on-surface-variant'
+                  className={`font-mono text-xs mt-1.5 ${
+                    active ? 'text-pale-shell' : 'text-light-on-surface-variant'
                   }`}
                 >
                   {prog.meta}
@@ -333,12 +335,12 @@ export function CurriculumExplorerPage({
 
       {/* 2. PERBANDINGAN KURIKULUM ANTARTIGA JURUSAN (Collapsible Matrix) */}
       {showComparisonMatrix && (
-        <section className="bg-light-surface-lowest border border-light-outline-variant rounded-2xl p-6 sm:p-8">
+        <section className="bg-light-surface-container-lowest border border-light-outline-variant rounded-xl p-6 sm:p-8 shadow-xs">
           <div className="mb-5">
-            <p className="font-mono text-xs font-semibold text-light-primary mb-1">
-              PERBANDINGAN STRUKTUR KURIKULUM
+            <p className="font-label text-label-md text-navy mb-1">
+              Perbandingan Struktur Kurikulum
             </p>
-            <h2 className="font-headline font-bold text-xl text-light-on-surface">
+            <h2 className="font-headline font-bold text-xl text-navy">
               Perbandingan Kurikulum SI, IK, dan KA
             </h2>
             <p className="text-xs text-light-on-surface-variant mt-1">
@@ -414,17 +416,17 @@ export function CurriculumExplorerPage({
       )}
 
       {/* 3. ACTIVE PROGRAM OVERVIEW & OFFICIAL SKS COMPOSITION */}
-      <section className="bg-light-surface-lowest border border-light-outline-variant rounded-2xl p-6 sm:p-8 space-y-6">
+      <section className="bg-light-surface-container-lowest border border-light-outline-variant rounded-xl p-6 sm:p-8 space-y-6 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
           <div className="max-w-3xl">
-            <div className="flex items-center gap-2 text-xs font-mono text-light-on-surface-variant mb-1.5">
-              <span>Program Studi {summary.program_name}</span>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-mono text-light-on-surface-variant mb-1.5">
+              <span className="whitespace-nowrap">Program Studi {summary.program_name}</span>
               <span aria-hidden="true">·</span>
-              <span>Kurikulum Resmi Fasilkom UI</span>
+              <span className="whitespace-nowrap">Kurikulum Resmi Fasilkom UI</span>
               <span aria-hidden="true">·</span>
-              <span>{summary.study_duration}</span>
+              <span className="whitespace-nowrap">{summary.study_duration}</span>
             </div>
-            <h2 className="font-headline font-bold text-xl sm:text-2xl text-light-on-surface">
+            <h2 className="font-headline font-bold text-xl sm:text-2xl text-navy">
               Ringkasan &amp; Komposisi Kurikulum {summary.program_name} ({summary.program_id})
             </h2>
             <p className="font-body text-sm text-light-on-surface-variant mt-2 leading-relaxed">
@@ -434,14 +436,14 @@ export function CurriculumExplorerPage({
 
           {/* Thesis Track Switcher for SI & IK */}
           {selectedProgram !== 'KA' && (
-            <div className="bg-light-surface p-1.5 rounded-xl border border-light-outline-variant flex items-center gap-1 shrink-0">
+            <div className="bg-ivory p-1.5 rounded-xl border border-light-outline-variant flex items-center gap-1 shrink-0">
               <button
                 type="button"
                 onClick={() => setThesisTrack('INDIVIDU')}
                 className={`px-3.5 py-2 rounded-lg font-label text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   thesisTrack === 'INDIVIDU'
-                    ? 'bg-light-primary text-white'
-                    : 'text-light-on-surface-variant hover:text-light-on-surface'
+                    ? 'bg-navy text-ivory'
+                    : 'text-light-on-surface-variant hover:text-navy'
                 }`}
               >
                 Jalur TA Individu (6 SKS)
@@ -451,8 +453,8 @@ export function CurriculumExplorerPage({
                 onClick={() => setThesisTrack('KELOMPOK')}
                 className={`px-3.5 py-2 rounded-lg font-label text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   thesisTrack === 'KELOMPOK'
-                    ? 'bg-light-primary text-white'
-                    : 'text-light-on-surface-variant hover:text-light-on-surface'
+                    ? 'bg-navy text-ivory'
+                    : 'text-light-on-surface-variant hover:text-navy'
                 }`}
               >
                 Jalur TA Proyek Kelompok (4 SKS)

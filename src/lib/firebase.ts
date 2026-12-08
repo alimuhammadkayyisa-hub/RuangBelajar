@@ -3,7 +3,6 @@ import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
-  signInWithCustomToken,
   signOut as firebaseSignOut,
 } from 'firebase/auth';
 import {
@@ -13,11 +12,18 @@ import {
   getDocFromServer,
   setDoc,
   updateDoc,
+  deleteDoc,
   collection,
   serverTimestamp,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
-import { buildSessionIsoTimes, type StudySessionRecord } from '../utils/studyLogic';
+import type { JurusanCode } from '../data/courses';
+import {
+  buildSessionIsoTimes,
+  type SessionMode,
+  type SharedMaterialRecord,
+  type StudySessionRecord,
+} from '../utils/studyLogic';
 
 // Initialize Firebase SDK with provisioned configuration
 const app = initializeApp(firebaseConfig);
@@ -48,18 +54,17 @@ export interface VerifiedClientSession {
   sessionToken: string;
   csrfToken: string;
   uid: string;
-  casUsername: string | null;
   nama: string;
   email: string | null;
-  prodi: 'SI' | 'IK' | 'AI';
+  prodi: JurusanCode;
   angkatan: number;
-  authMethod: 'ui_sso_cas' | 'google_oauth';
-  uiSsoVerified: boolean;
+  mode_terakhir?: SessionMode;
+  photoUrl?: string;
+  onboarded?: boolean;
+  authMethod: 'google_oauth';
   eligible: boolean;
-  firebaseCustomTokenAuthenticated: boolean;
 }
 
-// In-memory session token & CSRF token store (NEVER stored in localStorage!)
 let activeMemorySession: VerifiedClientSession | null = null;
 
 export function getActiveMemorySession(): VerifiedClientSession | null {
@@ -85,62 +90,49 @@ export function buildAuthenticatedHeaders(
   return headers;
 }
 
-/**
- * Exchanges the one-time handoff code returned by `/auth/ui/callback` for:
- * 1. A regenerated server-side session (`sessionToken`, `csrfToken`, verified claims)
- * 2. A Firebase Custom Token (`signInWithCustomToken(auth, customToken)`) when Firebase Admin signing is available
- */
-export async function exchangeUiSsoHandoffCode(
-  handoffCode: string
-): Promise<VerifiedClientSession> {
-  const cleanCode = (handoffCode || '').trim();
-  if (!cleanCode) {
-    throw new Error('Kode pertukaran autentikasi SSO UI tidak ditemukan.');
+export interface LocalOnboardedProfile {
+  uid: string;
+  email: string;
+  nama: string;
+  prodi: JurusanCode;
+  angkatan: number;
+  mode_terakhir: SessionMode;
+  photoUrl?: string;
+  onboarded: boolean;
+}
+
+const ONBOARDED_PROFILE_STORAGE_KEY = 'ruangbareng_onboarded_profiles_v1';
+
+export function getLocalOnboardedProfile(
+  uid: string,
+  email: string
+): LocalOnboardedProfile | null {
+  try {
+    const raw = window.localStorage.getItem(ONBOARDED_PROFILE_STORAGE_KEY);
+    if (!raw) return null;
+    const map = JSON.parse(raw) as Record<string, LocalOnboardedProfile>;
+    const keyByEmail = (email || '').trim().toLowerCase();
+    return map[uid] || (keyByEmail ? map[keyByEmail] : null) || null;
+  } catch {
+    return null;
   }
+}
 
-  const response = await fetch('/auth/ui/exchange', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Requested-With': 'RuangBareng-Auth',
-    },
-    credentials: 'include',
-    body: JSON.stringify({ code: cleanCode }),
-  });
-
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || !data.ok || !data.session) {
-    const err = new Error(
-      data.error || 'Pertukaran kode autentikasi SSO UI gagal atau telah kedaluwarsa.'
-    ) as Error & { publicState?: string; code?: string };
-    err.publicState = data.publicState || 'auth_failed';
-    err.code = data.code || 'EXCHANGE_FAILED';
-    throw err;
+export function saveLocalOnboardedProfile(profile: LocalOnboardedProfile): void {
+  try {
+    const raw = window.localStorage.getItem(ONBOARDED_PROFILE_STORAGE_KEY);
+    const map: Record<string, LocalOnboardedProfile> = raw ? JSON.parse(raw) : {};
+    if (profile.uid) {
+      map[profile.uid] = profile;
+    }
+    const keyByEmail = (profile.email || '').trim().toLowerCase();
+    if (keyByEmail) {
+      map[keyByEmail] = profile;
+    }
+    window.localStorage.setItem(ONBOARDED_PROFILE_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota errors
   }
-
-  let firebaseCustomTokenAuthenticated = false;
-  if (typeof data.firebaseCustomToken === 'string' && data.firebaseCustomToken) {
-    await signInWithCustomToken(auth, data.firebaseCustomToken);
-    firebaseCustomTokenAuthenticated = true;
-  }
-
-  const verifiedSession: VerifiedClientSession = {
-    sessionToken: data.session.sessionId,
-    csrfToken: data.session.csrfToken,
-    uid: data.session.uid,
-    casUsername: data.session.casUsername || null,
-    nama: data.session.fullName,
-    email: data.session.email || null,
-    prodi: data.session.prodi || 'IK',
-    angkatan: data.session.angkatan || 2023,
-    authMethod: 'ui_sso_cas',
-    uiSsoVerified: true,
-    eligible: Boolean(data.session.eligible),
-    firebaseCustomTokenAuthenticated,
-  };
-
-  setActiveMemorySession(verifiedSession);
-  return verifiedSession;
 }
 
 /**
@@ -171,15 +163,15 @@ export async function fetchActiveServerSession(): Promise<VerifiedClientSession 
       sessionToken: data.session.sessionId,
       csrfToken: data.session.csrfToken,
       uid: data.session.uid,
-      casUsername: data.session.casUsername || null,
       nama: data.session.fullName,
       email: data.session.email || null,
-      prodi: data.session.prodi || 'IK',
+      prodi: data.session.prodi || 'SI',
       angkatan: data.session.angkatan || 2023,
-      authMethod: data.session.authMethod,
-      uiSsoVerified: Boolean(data.session.uiSsoVerified),
+      mode_terakhir: data.session.mode_terakhir || 'offline',
+      photoUrl: data.session.photoUrl,
+      onboarded: Boolean(data.session.onboarded),
+      authMethod: 'google_oauth',
       eligible: Boolean(data.session.eligible),
-      firebaseCustomTokenAuthenticated: Boolean(auth.currentUser),
     };
     setActiveMemorySession(verifiedSession);
     return verifiedSession;
@@ -244,7 +236,6 @@ export function handleFirestoreError(
   return errInfo;
 }
 
-// Connection verification per firebase-integration-rpc guidelines
 export async function testFirestoreConnection(): Promise<void> {
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
@@ -255,13 +246,48 @@ export async function testFirestoreConnection(): Promise<void> {
   }
 }
 
-testFirestoreConnection();
+if (typeof window !== 'undefined') {
+  testFirestoreConnection();
+}
 
 /**
- * Secondary Provider: Google OAuth Popup (Explicitly separated from SSO UI CAS).
+ * Translates raw Firebase Auth popup error codes into clear, actionable Indonesian messages.
+ */
+export function formatFirebaseGoogleAuthError(err: unknown): string {
+  const code = (err as { code?: string })?.code || '';
+  const msg = err instanceof Error ? err.message : String(err);
+
+  if (code === 'auth/unauthorized-domain' || msg.includes('auth/unauthorized-domain')) {
+    const currentHost =
+      typeof window !== 'undefined' ? window.location.hostname : 'domain ini';
+    return `Domain aplikasi (${currentHost}) belum terdaftar di Firebase Authentication → Settings → Authorized domains. Tambahkan "${currentHost}" dan "ruangbareng-kolaborasi-belajar-fasilkom-ui.ai.studio" pada Authorized domains di Firebase Console.`;
+  }
+  if (code === 'auth/popup-blocked' || msg.includes('auth/popup-blocked')) {
+    return 'Popup login Google diblokir oleh browser. Izinkan pop-up untuk situs ini lalu klik tombol Masuk dengan Google kembali.';
+  }
+  if (
+    code === 'auth/popup-closed-by-user' ||
+    code === 'auth/cancelled-popup-request' ||
+    msg.includes('auth/popup-closed-by-user')
+  ) {
+    return 'Jendela login Google ditutup sebelum proses verifikasi selesai. Silakan klik tombol Masuk dengan Google (@ui.ac.id) lagi.';
+  }
+  if (code === 'auth/operation-not-allowed' || msg.includes('auth/operation-not-allowed')) {
+    return 'Sign-in provider Google belum diaktifkan di Firebase Console → Authentication → Sign-in method.';
+  }
+  if (code === 'auth/network-request-failed' || msg.includes('auth/network-request-failed')) {
+    return 'Koneksi jaringan terputus saat menghubungi Google Authentication. Periksa koneksi internetmu lalu coba lagi.';
+  }
+  return (
+    msg ||
+    'Gagal masuk dengan akun Google. Pastikan kamu menggunakan akun Google resmi Universitas Indonesia (@ui.ac.id).'
+  );
+}
+
+/**
+ * Primary & Only Authentication Provider: Google OAuth Popup (@ui.ac.id + whitelisted developers).
  * Obtains a real Firebase ID Token JWT (`user.getIdToken()`) and submits it to
- * `/auth/google/verify-token` for server-side RSA-SHA256 verification.
- * Sets `authMethod: 'google_oauth'` and `uiSsoVerified: false`.
+ * `/auth/google/verify-token` for server-side verification.
  */
 export async function signInWithSecondaryGoogleOAuth(): Promise<VerifiedClientSession> {
   const provider = new GoogleAuthProvider();
@@ -269,7 +295,13 @@ export async function signInWithSecondaryGoogleOAuth(): Promise<VerifiedClientSe
     prompt: 'select_account',
   });
 
-  const result = await signInWithPopup(auth, provider);
+  let result;
+  try {
+    result = await signInWithPopup(auth, provider);
+  } catch (err: unknown) {
+    throw new Error(formatFirebaseGoogleAuthError(err));
+  }
+
   const credential = GoogleAuthProvider.credentialFromResult(result);
   if (credential?.accessToken) {
     cachedGoogleAccessToken = credential.accessToken;
@@ -293,32 +325,38 @@ export async function signInWithSecondaryGoogleOAuth(): Promise<VerifiedClientSe
     await firebaseSignOut(auth).catch(() => {});
     throw new Error(
       data.error ||
-        'Verifikasi token Google OAuth ditolak oleh server. Gunakan SSO Universitas Indonesia untuk akses penuh.'
+        'Akses ditolak: Gunakan akun Google resmi Universitas Indonesia (@ui.ac.id).'
     );
   }
+
+  const localProfile = getLocalOnboardedProfile(
+    data.session.uid,
+    data.session.email || ''
+  );
 
   const verifiedSession: VerifiedClientSession = {
     sessionToken: data.session.sessionId,
     csrfToken: data.session.csrfToken,
     uid: data.session.uid,
-    casUsername: null,
-    nama: data.session.fullName,
+    nama: localProfile?.nama || data.session.fullName,
     email: data.session.email || null,
-    prodi: data.session.prodi || 'SI',
-    angkatan: data.session.angkatan || 2023,
+    prodi: localProfile?.prodi || data.session.prodi || 'SI',
+    angkatan: localProfile?.angkatan || data.session.angkatan || 2023,
+    mode_terakhir: localProfile?.mode_terakhir || data.session.mode_terakhir || 'offline',
+    photoUrl: localProfile?.photoUrl || data.session.photoUrl,
+    onboarded: Boolean(localProfile?.onboarded || data.session.onboarded),
     authMethod: 'google_oauth',
-    uiSsoVerified: false,
     eligible: Boolean(data.session.eligible),
-    firebaseCustomTokenAuthenticated: true,
   };
 
   setActiveMemorySession(verifiedSession);
   return verifiedSession;
 }
 
+export const signInWithUiGoogle = signInWithSecondaryGoogleOAuth;
+
 /**
- * Update student profile (Nama, Jurusan/Prodi, Angkatan, Mode Terakhir) in Firestore
- * following strict firestore.rules create/update field whitelist.
+ * Update student profile in Firestore
  */
 export async function updateUserProfileInFirestore(profile: {
   nama: string;
@@ -409,6 +447,46 @@ export async function saveStudySessionToFirestore(session: StudySessionRecord): 
 }
 
 /**
+ * Persist or delete shared session material metadata in Firestore when signed in
+ */
+export async function saveSessionMaterialToFirestore(
+  material: SharedMaterialRecord
+): Promise<void> {
+  if (!auth.currentUser || !material.sessionId) return;
+  const matRef = doc(db, 'sessions', material.sessionId, 'materials', material.id);
+  try {
+    await setDoc(matRef, {
+      id: material.id,
+      sessionId: material.sessionId,
+      type: material.type,
+      category: material.category,
+      title: material.title.slice(0, 140),
+      uploaderId: auth.currentUser.uid,
+      uploaderName: material.uploaderName.slice(0, 100),
+      fileName: material.fileName || null,
+      mimeType: material.mimeType || null,
+      fileSizeBytes: material.fileSizeBytes || 0,
+      externalUrl: material.externalUrl || null,
+      createdAt: serverTimestamp(),
+    });
+  } catch {
+    // Non-fatal if subcollection write is skipped
+  }
+}
+
+export async function deleteSessionMaterialFromFirestore(
+  sessionId: string,
+  materialId: string
+): Promise<void> {
+  if (!auth.currentUser || !sessionId || !materialId) return;
+  try {
+    await deleteDoc(doc(db, 'sessions', sessionId, 'materials', materialId));
+  } catch {
+    // Non-fatal
+  }
+}
+
+/**
  * Create an event directly in the user's primary Google Calendar using the OAuth Bearer token
  */
 export async function createGoogleCalendarEventDirect(
@@ -453,4 +531,3 @@ export async function createGoogleCalendarEventDirect(
   }
   return response.json();
 }
-

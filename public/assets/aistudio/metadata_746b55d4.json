@@ -1,0 +1,8 @@
+{
+  "name": "m RuangBareng — Kolaborasi Belajar Fasilkom UI",
+  "description": "Platform kolaborasi belajar mahasiswa Fakultas Ilmu Komputer Universitas Indonesia (Fasilkom UI) dengan Pomodoro bersama, status spot kampus live, dan ruang diskusi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

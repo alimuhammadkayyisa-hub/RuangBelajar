@@ -50,7 +50,7 @@ try:
         kapasitasMax: int = Field(5, ge=2, le=20)
         deskripsi: str = "Belajar bersama dan diskusi soal."
         vibes: str = Field("diskusi", pattern="^(lagu|mute|diskusi)$")
-        lokasi: str = "Gedbar Lt. 2"
+        lokasi: str = "Gedung Baru Fasilkom UI"
         tagAkademik: str = "Review Materi"
         isDropIn: bool = False
 

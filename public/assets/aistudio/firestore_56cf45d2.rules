@@ -1,0 +1,411 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Require cryptographically verified @ui.ac.id identity (or server-created SSO verification record)
+    function isVerifiedUser() {
+      return isSignedIn() && (
+        (request.auth.token.email_verified == true &&
+         request.auth.token.email is string &&
+         request.auth.token.email.matches('^[a-zA-Z0-9._%+\\-]+@([a-zA-Z0-9\\-]+\\.)*ui\\.ac\\.id$|^[a-zA-Z0-9._%+\\-]+@ui\\.ac\\.id$')) ||
+        exists(/databases/$(database)/documents/sso_verifications/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Blueprint Validation Helpers (Forbids self-assigned roles, shadow fields, or unverified email spoofing)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+        'uid', 'email', 'nama', 'prodi', 'angkatan',
+        'mode_terakhir', 'streak_hari', 'total_jam_belajar',
+        'helpful_count', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'email', 'nama', 'prodi', 'angkatan',
+        'mode_terakhir', 'streak_hari', 'total_jam_belajar',
+        'helpful_count', 'createdAt', 'updatedAt'
+      ]) &&
+      data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+      data.uid == request.auth.uid &&
+      data.email is string && data.email.size() >= 5 && data.email.size() <= 254 &&
+      data.email == request.auth.token.email &&
+      data.email.matches('^[a-zA-Z0-9._%+\\-]+@([a-zA-Z0-9\\-]+\\.)*ui\\.ac\\.id$|^[a-zA-Z0-9._%+\\-]+@ui\\.ac\\.id$') &&
+      data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 100 &&
+      data.prodi is string && data.prodi.size() >= 2 && data.prodi.size() <= 10 &&
+      (data.prodi == 'SI' || data.prodi == 'IK' || data.prodi == 'AI') &&
+      data.angkatan is int && data.angkatan >= 2000 && data.angkatan <= 2035 &&
+      data.mode_terakhir is string && data.mode_terakhir.size() >= 6 && data.mode_terakhir.size() <= 16 &&
+      (data.mode_terakhir == 'online' || data.mode_terakhir == 'offline') &&
+      data.streak_hari is int && data.streak_hari >= 0 && data.streak_hari <= 3650 &&
+      data.total_jam_belajar is number && data.total_jam_belajar >= 0 && data.total_jam_belajar <= 10000 &&
+      data.helpful_count is int && data.helpful_count >= 0 && data.helpful_count <= 100000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidStudySession(data) {
+      return data.keys().hasAll([
+        'hostId', 'hostNama', 'courseKode', 'courseNama', 'jurusan',
+        'mode', 'tanggal', 'jamMulai', 'durasiMenit', 'kapasitasMax',
+        'pesertaCount', 'deskripsi', 'vibes', 'lokasi', 'tagAkademik',
+        'isDropIn', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'hostId', 'hostNama', 'courseKode', 'courseNama', 'jurusan',
+        'mode', 'tanggal', 'jamMulai', 'durasiMenit', 'kapasitasMax',
+        'pesertaCount', 'deskripsi', 'vibes', 'lokasi', 'tagAkademik',
+        'isDropIn', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.hostId is string && data.hostId.size() >= 1 && data.hostId.size() <= 128 &&
+      data.hostNama is string && data.hostNama.size() >= 1 && data.hostNama.size() <= 100 &&
+      data.courseKode is string && data.courseKode.size() >= 2 && data.courseKode.size() <= 24 &&
+      data.courseNama is string && data.courseNama.size() >= 2 && data.courseNama.size() <= 120 &&
+      data.jurusan is string && data.jurusan.size() >= 2 && data.jurusan.size() <= 10 &&
+      (data.jurusan == 'SI' || data.jurusan == 'IK' || data.jurusan == 'AI') &&
+      data.mode is string && data.mode.size() >= 6 && data.mode.size() <= 16 &&
+      (data.mode == 'online' || data.mode == 'offline') &&
+      data.tanggal is string && data.tanggal.size() == 10 &&
+      data.jamMulai is string && data.jamMulai.size() >= 5 && data.jamMulai.size() <= 12 &&
+      data.durasiMenit is int && data.durasiMenit >= 30 && data.durasiMenit <= 480 &&
+      data.kapasitasMax is int && data.kapasitasMax >= 2 && data.kapasitasMax <= 20 &&
+      data.pesertaCount is int && data.pesertaCount >= 1 && data.pesertaCount <= data.kapasitasMax &&
+      data.deskripsi is string && data.deskripsi.size() >= 1 && data.deskripsi.size() <= 500 &&
+      data.vibes is string && data.vibes.size() >= 4 && data.vibes.size() <= 20 &&
+      (data.vibes == 'lagu' || data.vibes == 'mute' || data.vibes == 'diskusi') &&
+      data.lokasi is string && data.lokasi.size() >= 1 && data.lokasi.size() <= 200 &&
+      data.tagAkademik is string && data.tagAkademik.size() >= 2 && data.tagAkademik.size() <= 40 &&
+      (data.tagAkademik == 'Persiapan Quiz' || data.tagAkademik == 'Praktikum' || data.tagAkademik == 'TP' || data.tagAkademik == 'UTS/UAS' || data.tagAkademik == 'Review Materi') &&
+      data.isDropIn is bool &&
+      data.status is string && data.status.size() >= 5 && data.status.size() <= 20 &&
+      (data.status == 'aktif' || data.status == 'selesai' || data.status == 'dibatalkan') &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidSessionGoal(data) {
+      return data.keys().hasAll([
+        'sessionId', 'userId', 'userName', 'teksTarget', 'isDone', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'sessionId', 'userId', 'userName', 'teksTarget', 'isDone', 'createdAt', 'updatedAt'
+      ]) &&
+      data.sessionId is string && data.sessionId.size() >= 1 && data.sessionId.size() <= 128 &&
+      data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+      data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100 &&
+      data.teksTarget is string && data.teksTarget.size() >= 1 && data.teksTarget.size() <= 250 &&
+      data.isDone is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidFavoritePartner(data) {
+      return data.keys().hasAll([
+        'userId', 'partnerId', 'partnerNama', 'partnerProdi', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId', 'partnerId', 'partnerNama', 'partnerProdi', 'createdAt'
+      ]) &&
+      data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+      data.userId == request.auth.uid &&
+      data.partnerId is string && data.partnerId.size() >= 1 && data.partnerId.size() <= 128 &&
+      data.partnerNama is string && data.partnerNama.size() >= 1 && data.partnerNama.size() <= 100 &&
+      data.partnerProdi is string && data.partnerProdi.size() >= 1 && data.partnerProdi.size() <= 60 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidStudyLog(data) {
+      return data.keys().hasAll([
+        'userId', 'courseKode', 'courseNama', 'topik', 'tanggal', 'menitFokus', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId', 'courseKode', 'courseNama', 'topik', 'tanggal', 'menitFokus', 'createdAt'
+      ]) &&
+      data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+      data.userId == request.auth.uid &&
+      data.courseKode is string && data.courseKode.size() >= 2 && data.courseKode.size() <= 24 &&
+      data.courseNama is string && data.courseNama.size() >= 2 && data.courseNama.size() <= 120 &&
+      data.topik is string && data.topik.size() >= 1 && data.topik.size() <= 200 &&
+      data.tanggal is string && data.tanggal.size() == 10 &&
+      data.menitFokus is int && data.menitFokus >= 5 && data.menitFokus <= 480 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidSessionMaterial(data) {
+      return data.keys().hasAll([
+        'id', 'sessionId', 'uploaderId', 'uploaderName',
+        'type', 'category', 'title', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'sessionId', 'uploaderId', 'uploaderName',
+        'type', 'category', 'title', 'fileName', 'mimeType',
+        'fileSizeBytes', 'downloadUrl', 'externalUrl', 'createdAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.sessionId) &&
+      isValidId(data.uploaderId) &&
+      data.uploaderId == request.auth.uid &&
+      data.uploaderName is string && data.uploaderName.size() >= 1 && data.uploaderName.size() <= 100 &&
+      data.type is string && (data.type == 'file' || data.type == 'link') &&
+      data.category is string && data.category.size() >= 2 && data.category.size() <= 24 &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+      (!('fileName' in data) || (data.fileName is string && data.fileName.size() <= 160)) &&
+      (!('mimeType' in data) || (data.mimeType is string && data.mimeType.size() <= 120)) &&
+      (!('fileSizeBytes' in data) || (data.fileSizeBytes is int && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 15728640)) &&
+      (!('downloadUrl' in data) || (data.downloadUrl is string && data.downloadUrl.size() <= 500)) &&
+      (!('externalUrl' in data) || (data.externalUrl is string && data.externalUrl.size() <= 500 && data.externalUrl.matches('^https?://.*'))) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidAiMode(mode) {
+      return mode is string && mode.size() >= 4 && mode.size() <= 20 &&
+        (mode == 'EXPLAIN' || mode == 'PRACTICE' || mode == 'QUIZ' || mode == 'DEBUG' || mode == 'SUMMARIZE' || mode == 'ASK_ANYTHING');
+    }
+
+    function isValidAiConversation(data) {
+      return data.keys().hasAll([
+        'id', 'userId', 'title', 'courseKode', 'courseNama',
+        'mode', 'language', 'totalTokensEstimated', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'userId', 'title', 'courseKode', 'courseNama',
+        'mode', 'language', 'totalTokensEstimated', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.userId) &&
+      data.userId == request.auth.uid &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+      data.courseKode is string && data.courseKode.size() >= 2 && data.courseKode.size() <= 24 &&
+      data.courseNama is string && data.courseNama.size() >= 2 && data.courseNama.size() <= 120 &&
+      isValidAiMode(data.mode) &&
+      data.language is string && data.language.size() == 2 && (data.language == 'id' || data.language == 'en') &&
+      data.totalTokensEstimated is int && data.totalTokensEstimated >= 0 && data.totalTokensEstimated <= 10000000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAiMessage(data) {
+      return data.keys().hasAll([
+        'id', 'conversationId', 'userId', 'role', 'content', 'mode', 'language', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'conversationId', 'userId', 'role', 'content', 'mode', 'language', 'providerId', 'model', 'createdAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.conversationId) &&
+      isValidId(data.userId) &&
+      data.userId == request.auth.uid &&
+      data.role is string && data.role.size() >= 4 && data.role.size() <= 16 && (data.role == 'user' || data.role == 'assistant') &&
+      data.content is string && data.content.size() >= 1 && data.content.size() <= 24000 &&
+      isValidAiMode(data.mode) &&
+      data.language is string && data.language.size() == 2 && (data.language == 'id' || data.language == 'en') &&
+      (!('providerId' in data) || (data.providerId is string && data.providerId.size() <= 32)) &&
+      (!('model' in data) || (data.model is string && data.model.size() <= 100)) &&
+      data.createdAt is timestamp;
+    }
+
+    // 1. User Profiles (PII Isolated to Owner Only; No Self-Assigned Roles/Claims)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['mode_terakhir', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'prodi', 'angkatan', 'mode_terakhir', 'streak_hari', 'total_jam_belajar', 'helpful_count', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+
+    // 1B. Server-Managed SSO UI Verification & Authorization Records (Strictly Read-Only for Clients)
+    match /sso_verifications/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // 2. Study Sessions
+    match /sessions/{sessionId} {
+      allow get: if isSignedIn() && isValidId(sessionId) && (existing().status == 'aktif' || existing().hostId == request.auth.uid);
+      allow list: if isSignedIn() && (resource.data.status == 'aktif' || resource.data.hostId == request.auth.uid);
+      allow create: if isVerifiedUser() &&
+        isValidId(sessionId) &&
+        isValidStudySession(incoming()) &&
+        incoming().hostId == request.auth.uid &&
+        incoming().status == 'aktif' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(sessionId) &&
+        isValidStudySession(incoming()) &&
+        existing().status == 'aktif' &&
+        incoming().hostId == existing().hostId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action 1: Host updates session details or cancels/completes session
+          (existing().hostId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'deskripsi', 'lokasi', 'vibes', 'pesertaCount', 'updatedAt'])) ||
+          // Action 2: Participant joins or leaves (updates pesertaCount by +/- 1)
+          (incoming().diff(existing()).affectedKeys().hasOnly(['pesertaCount', 'updatedAt']) &&
+            (incoming().pesertaCount == existing().pesertaCount + 1 || incoming().pesertaCount == existing().pesertaCount - 1))
+        );
+      allow delete: if isVerifiedUser() && isValidId(sessionId) && existing().hostId == request.auth.uid;
+
+      // 3. Subcollection: Session Goals (Master Gate checks parent session exists and is active)
+      match /goals/{goalId} {
+        allow get: if isSignedIn() && isValidId(sessionId) && isValidId(goalId) &&
+          exists(/databases/$(database)/documents/sessions/$(sessionId));
+        allow list: if isSignedIn() && resource.data.sessionId == sessionId;
+        allow create: if isVerifiedUser() &&
+          isValidId(sessionId) &&
+          isValidId(goalId) &&
+          isValidSessionGoal(incoming()) &&
+          incoming().sessionId == sessionId &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          get(/databases/$(database)/documents/sessions/$(sessionId)).data.status == 'aktif';
+        allow update: if isVerifiedUser() &&
+          isValidId(sessionId) &&
+          isValidId(goalId) &&
+          isValidSessionGoal(incoming()) &&
+          existing().userId == request.auth.uid &&
+          incoming().userId == existing().userId &&
+          incoming().sessionId == existing().sessionId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['isDone', 'teksTarget', 'updatedAt']) &&
+          get(/databases/$(database)/documents/sessions/$(sessionId)).data.status == 'aktif';
+        allow delete: if isVerifiedUser() &&
+          isValidId(sessionId) &&
+          isValidId(goalId) &&
+          existing().userId == request.auth.uid;
+      }
+
+      // 3B. Subcollection: Shared Session Materials (Master Gate checks parent session exists and is active)
+      match /materials/{materialId} {
+        allow get: if isSignedIn() && isValidId(sessionId) && isValidId(materialId) &&
+          exists(/databases/$(database)/documents/sessions/$(sessionId));
+        allow list: if isSignedIn() && resource.data.sessionId == sessionId;
+        allow create: if isVerifiedUser() &&
+          isValidId(sessionId) &&
+          isValidId(materialId) &&
+          isValidSessionMaterial(incoming()) &&
+          incoming().id == materialId &&
+          incoming().sessionId == sessionId &&
+          incoming().uploaderId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          get(/databases/$(database)/documents/sessions/$(sessionId)).data.status == 'aktif';
+        allow update: if false;
+        allow delete: if isVerifiedUser() &&
+          isValidId(sessionId) &&
+          isValidId(materialId) &&
+          (existing().uploaderId == request.auth.uid ||
+            get(/databases/$(database)/documents/sessions/$(sessionId)).data.hostId == request.auth.uid);
+      }
+    }
+
+    // 4. Favorite Partners
+    match /favorites/{favoriteId} {
+      allow get: if isSignedIn() && isValidId(favoriteId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(favoriteId) &&
+        isValidFavoritePartner(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(favoriteId) && existing().userId == request.auth.uid;
+    }
+
+    // 5. Study Logs
+    match /study_logs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(logId) &&
+        isValidStudyLog(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(logId) && existing().userId == request.auth.uid;
+    }
+
+    // 6. RuangBareng AI Tutor Conversations (Strict Owner Isolation)
+    match /ai_conversations/{conversationId} {
+      allow get: if isSignedIn() && isValidId(conversationId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(conversationId) &&
+        isValidAiConversation(incoming()) &&
+        incoming().id == conversationId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(conversationId) &&
+        isValidAiConversation(incoming()) &&
+        existing().userId == request.auth.uid &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'mode', 'language', 'totalTokensEstimated', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(conversationId) && existing().userId == request.auth.uid;
+
+      // 6B. Subcollection: AI Tutor Messages (Master Gate verifies parent conversation belongs to user)
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(conversationId) && isValidId(messageId) &&
+          get(/databases/$(database)/documents/ai_conversations/$(conversationId)).data.userId == request.auth.uid;
+        allow list: if isSignedIn() &&
+          resource.data.conversationId == conversationId &&
+          resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          isValidAiMessage(incoming()) &&
+          incoming().id == messageId &&
+          incoming().conversationId == conversationId &&
+          incoming().createdAt == request.time &&
+          get(/databases/$(database)/documents/ai_conversations/$(conversationId)).data.userId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isVerifiedUser() &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          existing().userId == request.auth.uid &&
+          get(/databases/$(database)/documents/ai_conversations/$(conversationId)).data.userId == request.auth.uid;
+      }
+    }
+  }
+}

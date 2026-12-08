@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { ExternalLink, MapPin, Navigation } from 'lucide-react';
 import {
   APIProvider,
   Map as GoogleMap,
@@ -105,7 +106,7 @@ function PlacesSearchBox({
             input: debouncedQuery,
             sessionToken: sessionTokenRef.current || undefined,
             locationBias: {
-              center: { lat: -6.36462, lng: 106.82868 },
+              center: { lat: -6.36715, lng: 106.82452 },
               radius: 5000,
             },
           });
@@ -324,9 +325,10 @@ export function OfflineLocationPicker({
           <button
             type="button"
             onClick={handleUseMyGps}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-light-primary-container text-light-primary font-mono text-[11px] font-semibold hover:bg-light-primary hover:text-white transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-pale-shell/60 text-navy font-label text-xs font-semibold hover:bg-navy hover:text-ivory transition-colors cursor-pointer"
           >
-            <span>📍</span> Gunakan Titik GPS Saya
+            <Navigation className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Gunakan Titik GPS Saya</span>
           </button>
         </div>
 
@@ -336,28 +338,28 @@ export function OfflineLocationPicker({
           </p>
         )}
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
           {FASILKOM_CAMPUS_SPOTS.map((spot) => {
             const isSelected =
               value.lokasi.toLowerCase().includes(spot.nama.toLowerCase()) ||
-              (Math.abs(value.lat - spot.lat) < 0.00015 &&
-                Math.abs(value.lng - spot.lng) < 0.00015);
+              (Math.abs(value.lat - spot.lat) < 0.0001 &&
+                Math.abs(value.lng - spot.lng) < 0.0001);
             return (
               <button
                 key={spot.id}
                 type="button"
                 onClick={() => handleSelectPresetSpot(spot.nama)}
-                className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-all cursor-pointer text-left ${
+                className={`py-2 px-3 rounded-lg text-xs font-semibold border transition-all cursor-pointer text-left ${
                   isSelected
-                    ? 'bg-light-primary text-white border-light-primary shadow-2xs'
-                    : 'bg-light-surface border-light-outline-variant text-light-on-surface hover:bg-light-surface-low'
+                    ? 'bg-navy text-ivory border-navy shadow-2xs'
+                    : 'bg-light-surface-container-lowest border-light-outline-variant text-light-on-surface hover:border-navy'
                 }`}
               >
                 <span className="block truncate">{spot.nama}</span>
                 <span
-                  className={`font-mono text-[10px] block mt-0.5 ${
+                  className={`font-mono text-[10px] block mt-0.5 tabular-nums ${
                     isSelected
-                      ? 'text-light-primary-container'
+                      ? 'text-pale-shell'
                       : 'text-light-on-surface-variant'
                   }`}
                 >
@@ -388,7 +390,7 @@ export function OfflineLocationPicker({
               }}
             />
 
-            <div className="h-[260px] w-full rounded-xl overflow-hidden border border-light-outline-variant relative bg-[#E8EEF7]">
+            <div className="h-[260px] w-full rounded-xl overflow-hidden border border-light-outline-variant relative bg-pale-shell/40">
               <GoogleMap
                 center={{ lat: value.lat, lng: value.lng }}
                 defaultZoom={17}
@@ -411,9 +413,9 @@ export function OfflineLocationPicker({
                     onClick={() => handleSelectPresetSpot(spot.nama)}
                   >
                     <Pin
-                      background="#001F7A"
-                      glyphColor="#FFFFFF"
-                      borderColor="#001454"
+                      background="#3F49A5"
+                      glyphColor="#FFFBF0"
+                      borderColor="#1F2557"
                     />
                   </AdvancedMarker>
                 ))}
@@ -424,9 +426,9 @@ export function OfflineLocationPicker({
                   onClick={() => setInfoOpen(true)}
                 >
                   <Pin
-                    background="#C8001A"
-                    glyphColor="#FFFFFF"
-                    borderColor="#5C000A"
+                    background="#AB3730"
+                    glyphColor="#FFFBF0"
+                    borderColor="#691C18"
                     scale={1.2}
                   />
                 </AdvancedMarker>
@@ -447,7 +449,7 @@ export function OfflineLocationPicker({
                         href={computedMapsUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-block mt-1.5 text-[11px] font-semibold text-[#001F7A] underline"
+                        className="inline-block mt-1.5 text-[11px] font-semibold text-[#3F49A5] underline"
                       >
                         Buka di Google Maps ↗
                       </a>
@@ -476,9 +478,11 @@ export function OfflineLocationPicker({
             href={computedMapsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-light-primary text-white font-label text-xs font-semibold hover:bg-light-on-primary-container transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-navy text-ivory font-label text-xs font-semibold hover:opacity-95 transition-opacity"
           >
-            <span>🗺️</span> Tes Buka Titik di Google Maps ↗
+            <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Buka Titik di Google Maps</span>
+            <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
           </a>
         </div>
       </div>
@@ -498,7 +502,7 @@ export function OfflineLocationPicker({
                 lokasi: e.target.value,
               })
             }
-            placeholder="Contoh: Gedbar Lt. 2 Meja Kaca Dekat Jembatan"
+            placeholder="Contoh: Gedung Baru Fasilkom UI Lt. 2 Meja Kaca"
             className="w-full px-3.5 py-2.5 rounded-xl bg-light-surface border border-light-outline-variant text-xs text-light-on-surface focus:outline-hidden focus:border-light-primary"
           />
         </div>
@@ -557,11 +561,11 @@ export function OfflineSessionMiniMap({
   });
 
   return (
-    <div className="rounded-xl border border-light-outline-variant bg-light-surface overflow-hidden">
-      <div className="px-4 py-2.5 bg-light-surface-lowest border-b border-light-surface-high flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-light-secondary"></span>
-          <span className="font-headline font-bold text-xs text-light-on-surface">
+    <div className="rounded-xl border border-light-outline-variant bg-light-surface-container-lowest overflow-hidden shadow-xs">
+      <div className="px-4 py-2.5 bg-ivory border-b border-light-outline-variant flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <MapPin className="w-4 h-4 text-strawberry shrink-0" aria-hidden="true" />
+          <span className="font-headline font-bold text-xs text-navy truncate">
             Titik Lokasi Offline: {lokasi}
           </span>
           <span className="font-mono text-[11px] text-light-on-surface-variant tabular-nums">
@@ -573,14 +577,16 @@ export function OfflineSessionMiniMap({
           href={mapsUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-light-primary text-white font-label text-xs font-semibold hover:bg-light-on-primary-container transition-colors"
+          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-navy text-ivory font-label text-xs font-semibold hover:opacity-95 transition-opacity"
         >
-          <span>🗺️</span> Buka di Google Maps ↗
+          <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>Buka di Google Maps</span>
+          <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
         </a>
       </div>
 
       {MAPS_API_KEY && (
-        <div className="h-[210px] w-full relative bg-[#E8EEF7]">
+        <div className="h-[210px] w-full relative bg-pale-shell/40">
           <APIProvider apiKey={MAPS_API_KEY}>
             <GoogleMap
               center={{ lat, lng }}
@@ -593,9 +599,9 @@ export function OfflineSessionMiniMap({
             >
               <AdvancedMarker position={{ lat, lng }}>
                 <Pin
-                  background="#C8001A"
-                  glyphColor="#FFFFFF"
-                  borderColor="#5C000A"
+                  background="#AB3730"
+                  glyphColor="#FFFBF0"
+                  borderColor="#691C18"
                 />
               </AdvancedMarker>
             </GoogleMap>

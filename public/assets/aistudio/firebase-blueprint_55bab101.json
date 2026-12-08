@@ -1,0 +1,204 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pribadi mahasiswa Fasilkom UI yang terverifikasi",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 5, "maxLength": 254 },
+        "nama": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "prodi": { "type": "string", "enum": ["SI", "IK", "AI"], "maxLength": 10 },
+        "angkatan": { "type": "number" },
+        "mode_terakhir": { "type": "string", "enum": ["online", "offline"], "maxLength": 16 },
+        "streak_hari": { "type": "number" },
+        "total_jam_belajar": { "type": "number" },
+        "helpful_count": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "nama", "prodi", "angkatan", "mode_terakhir", "streak_hari", "total_jam_belajar", "helpful_count", "createdAt", "updatedAt"]
+    },
+    "SsoVerificationRecord": {
+      "title": "SsoVerificationRecord",
+      "description": "Catatan otorisasi dan klaim identitas CAS SSO UI yang hanya dapat ditulis oleh backend server (read-only bagi client)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "casUsername": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "ui_sso_verified": { "type": "boolean" },
+        "auth_method": { "type": "string", "enum": ["ui_sso_cas", "google_oauth"], "maxLength": 32 },
+        "ui_member_type": { "type": "string", "enum": ["mahasiswa", "dosen", "tenaga_kependidikan", "tamu"], "maxLength": 32 },
+        "ui_faculty": { "type": "string", "maxLength": 64 },
+        "ui_study_program": { "type": "string", "enum": ["SI", "IK", "AI", "OTHER"], "maxLength": 16 },
+        "verifiedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "casUsername", "ui_sso_verified", "auth_method", "verifiedAt"]
+    },
+    "StudySession": {
+      "title": "StudySession",
+      "description": "Sesi belajar kolaboratif mahasiswa Fasilkom UI",
+      "type": "object",
+      "properties": {
+        "hostId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostNama": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "courseKode": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "courseNama": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "jurusan": { "type": "string", "enum": ["SI", "IK", "AI"], "maxLength": 10 },
+        "mode": { "type": "string", "enum": ["online", "offline"], "maxLength": 16 },
+        "tanggal": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "jamMulai": { "type": "string", "minLength": 5, "maxLength": 12 },
+        "durasiMenit": { "type": "number" },
+        "kapasitasMax": { "type": "number" },
+        "pesertaCount": { "type": "number" },
+        "deskripsi": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "vibes": { "type": "string", "enum": ["lagu", "mute", "diskusi"], "maxLength": 20 },
+        "lokasi": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "tagAkademik": { "type": "string", "enum": ["Persiapan Quiz", "Praktikum", "TP", "UTS/UAS", "Review Materi"], "maxLength": 40 },
+        "isDropIn": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["aktif", "selesai", "dibatalkan"], "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostId", "hostNama", "courseKode", "courseNama", "jurusan", "mode", "tanggal", "jamMulai", "durasiMenit", "kapasitasMax", "pesertaCount", "deskripsi", "vibes", "lokasi", "tagAkademik", "isDropIn", "status", "createdAt", "updatedAt"]
+    },
+    "SessionGoal": {
+      "title": "SessionGoal",
+      "description": "Target belajar (Goal Check-in) mahasiswa pada suatu sesi",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "teksTarget": { "type": "string", "minLength": 1, "maxLength": 250 },
+        "isDone": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sessionId", "userId", "userName", "teksTarget", "isDone", "createdAt", "updatedAt"]
+    },
+    "FavoritePartner": {
+      "title": "FavoritePartner",
+      "description": "Pasangan partner belajar favorit mahasiswa",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "partnerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "partnerNama": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "partnerProdi": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "partnerId", "partnerNama", "partnerProdi", "createdAt"]
+    },
+    "StudyLog": {
+      "title": "StudyLog",
+      "description": "Catatan log menit fokus belajar per mata kuliah untuk heatmap 14 hari & spaced review",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseKode": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "courseNama": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "topik": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "tanggal": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "menitFokus": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "courseKode", "courseNama", "topik", "tanggal", "menitFokus", "createdAt"]
+    },
+    "SessionMaterial": {
+      "title": "SessionMaterial",
+      "description": "Metadata materi dokumen dan tautan referensi (SCELE, GitHub, YouTube, Docs) yang dibagikan pada sesi belajar",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sessionId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uploaderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uploaderName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "type": { "type": "string", "enum": ["file", "link"], "maxLength": 16 },
+        "category": { "type": "string", "enum": ["pdf", "docs", "slide", "spreadsheet", "image", "code", "archive", "scele", "github", "youtube", "gdocs", "other"], "maxLength": 24 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "fileName": { "type": "string", "maxLength": 160 },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "fileSizeBytes": { "type": "number" },
+        "downloadUrl": { "type": "string", "maxLength": 500 },
+        "externalUrl": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "sessionId", "uploaderId", "uploaderName", "type", "category", "title", "createdAt"]
+    },
+    "AiConversation": {
+      "title": "AiConversation",
+      "description": "Percakapan RuangBareng AI Tutor terisolasi per mahasiswa",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "courseKode": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "courseNama": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "mode": { "type": "string", "enum": ["EXPLAIN", "PRACTICE", "QUIZ", "DEBUG", "SUMMARIZE", "ASK_ANYTHING"], "maxLength": 20 },
+        "language": { "type": "string", "enum": ["id", "en"], "maxLength": 4 },
+        "totalTokensEstimated": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "title", "courseKode", "courseNama", "mode", "language", "totalTokensEstimated", "createdAt", "updatedAt"]
+    },
+    "AiMessage": {
+      "title": "AiMessage",
+      "description": "Pesan dalam percakapan RuangBareng AI Tutor",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "conversationId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant"], "maxLength": 16 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 24000 },
+        "mode": { "type": "string", "enum": ["EXPLAIN", "PRACTICE", "QUIZ", "DEBUG", "SUMMARIZE", "ASK_ANYTHING"], "maxLength": 20 },
+        "language": { "type": "string", "enum": ["id", "en"], "maxLength": 4 },
+        "providerId": { "type": "string", "maxLength": 32 },
+        "model": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "conversationId", "userId", "role", "content", "mode", "language", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Dokumen profil pribadi mahasiswa Fasilkom UI (PII diisolasi hanya untuk pemilik dokumen)"
+    },
+    "/sso_verifications/{userId}": {
+      "schema": { "$ref": "#/entities/SsoVerificationRecord" },
+      "description": "Catatan verifikasi CAS SSO UI & otorisasi yang dikelola server (client tidak memiliki akses tulis)"
+    },
+    "/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/StudySession" },
+      "description": "Dokumen sesi belajar kolaboratif"
+    },
+    "/sessions/{sessionId}/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/SessionGoal" },
+      "description": "Sub-koleksi target belajar peserta pada sesi"
+    },
+    "/sessions/{sessionId}/materials/{materialId}": {
+      "schema": { "$ref": "#/entities/SessionMaterial" },
+      "description": "Sub-koleksi materi dokumen dan tautan referensi pada sesi belajar"
+    },
+    "/favorites/{favoriteId}": {
+      "schema": { "$ref": "#/entities/FavoritePartner" },
+      "description": "Daftar partner belajar favorit milik user"
+    },
+    "/study_logs/{logId}": {
+      "schema": { "$ref": "#/entities/StudyLog" },
+      "description": "Catatan jam fokus harian mahasiswa"
+    },
+    "/ai_conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/AiConversation" },
+      "description": "Riwayat percakapan RuangBareng AI Tutor milik mahasiswa (isolasi pemilik ketat)"
+    },
+    "/ai_conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/AiMessage" },
+      "description": "Sub-koleksi pesan AI Tutor yang terikat ke pemilik percakapan induk"
+    }
+  }
+}

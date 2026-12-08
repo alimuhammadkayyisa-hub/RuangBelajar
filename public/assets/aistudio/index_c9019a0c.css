@@ -1,0 +1,339 @@
+@import "tailwindcss";
+
+@theme {
+  /* RuangBareng Brand Palette */
+  --color-ivory: #FFFBF0;
+  --color-navy: #3F49A5;
+  --color-strawberry: #AB3730;
+  --color-pale-shell: #B6C8DF;
+  --color-dandelion: #EDBD60;
+  --color-on-dandelion: #1F2557;
+  --color-soft-pink: #F6DCE5;
+  --color-soft-pink-deep: #F3D2DF;
+  --color-on-soft-pink: #4A1829;
+
+  /* Neutrals */
+  --color-neutral-20: #374151;
+  --color-neutral-30: #4B5563;
+  --color-neutral-50: #6B7280;
+  --color-neutral-80: #D1D5DB;
+  --color-neutral-90: #E5E7EB;
+
+  /* M3 Semantic Light Tokens */
+  --color-light-primary: #3F49A5;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-primary-container: #B6C8DF;
+  --color-light-on-primary-container: #161C4D;
+
+  --color-light-secondary: #AB3730;
+  --color-light-on-secondary: #FFFFFF;
+  --color-light-secondary-container: #FBE5E3;
+  --color-light-on-secondary-container: #691C18;
+
+  --color-light-tertiary: #EDBD60;
+  --color-light-on-tertiary: #1F2557;
+  --color-light-tertiary-container: #FDF3D7;
+  --color-light-on-tertiary-container: #4A3608;
+
+  --color-light-error: #AB3730;
+  --color-light-on-error: #FFFFFF;
+  --color-light-error-container: #FBE5E3;
+  --color-light-on-error-container: #691C18;
+
+  --color-light-background: #FFFBF0;
+  --color-light-on-background: #1E2563;
+  --color-light-surface: #FFFBF0;
+  --color-light-surface-dim: #F3EDE0;
+  --color-light-surface-bright: #FFFFFF;
+  --color-light-surface-container-lowest: #FFFFFF;
+  --color-light-surface-container-low: #FDF7E7;
+  --color-light-surface-container: #F6EEDA;
+  --color-light-surface-container-high: #EFE5CB;
+  --color-light-surface-container-highest: #E5D9B8;
+  --color-light-on-surface: #1E2563;
+  --color-light-surface-variant: #B6C8DF;
+  --color-light-on-surface-variant: #3D4675;
+  --color-light-outline: #5D6994;
+  --color-light-outline-variant: #B6C8DF;
+
+  --color-light-success: #15803D;
+  --color-light-on-success: #FFFFFF;
+  --color-light-success-container: #DCFCE7;
+  --color-light-on-success-container: #052E16;
+
+  --color-light-warning: #B45309;
+  --color-light-on-warning: #FFFFFF;
+  --color-light-warning-container: #FEF3C7;
+  --color-light-on-warning-container: #451A03;
+
+  /* Direct & Backward-Compatibility Semantic Aliases */
+  --color-success: #15803D;
+  --color-on-success: #FFFFFF;
+  --color-success-container: #DCFCE7;
+  --color-on-success-container: #052E16;
+  --color-warning: #B45309;
+  --color-on-warning: #FFFFFF;
+  --color-warning-container: #FEF3C7;
+  --color-on-warning-container: #451A03;
+  --color-calendar-available: #374151;
+  --color-on-calendar-available: #FFFFFF;
+  --color-calendar-empty: #E5E7EB;
+  --color-on-calendar-empty: #4B5563;
+
+  --color-light-surface-lowest: #FFFFFF;
+  --color-light-surface-low: #FDF7E7;
+  --color-light-surface-high: #EFE5CB;
+  --color-light-surface-highest: #E5D9B8;
+  --color-semantic-success: #15803D;
+  --color-semantic-success-container: #DCFCE7;
+  --color-semantic-on-success-container: #052E16;
+  --color-semantic-warning: #B45309;
+  --color-semantic-warning-container: #FEF3C7;
+  --color-semantic-on-warning-container: #451A03;
+
+  /* Typography Families */
+  --font-display: 'Fredoka', sans-serif;
+  --font-headline: 'Fredoka', sans-serif;
+  --font-title: 'Fredoka', sans-serif;
+  --font-body: 'Plus Jakarta Sans', sans-serif;
+  --font-label: 'Plus Jakarta Sans', sans-serif;
+  --font-mono: 'Spline Sans Mono', monospace;
+
+  /* Typography Scale */
+  --text-display-lg: 2.5rem;
+  --text-display-lg--line-height: 3rem;
+  --text-display-lg--letter-spacing: -0.3px;
+  --text-display-lg--font-weight: 600;
+
+  --text-display-lg-mobile: 1.75rem;
+  --text-display-lg-mobile--line-height: 2.25rem;
+  --text-display-lg-mobile--letter-spacing: -0.2px;
+  --text-display-lg-mobile--font-weight: 600;
+
+  --text-headline-lg: 2rem;
+  --text-headline-lg--line-height: 2.5rem;
+  --text-headline-lg--letter-spacing: -0.2px;
+  --text-headline-lg--font-weight: 600;
+
+  --text-headline-md: 1.5rem;
+  --text-headline-md--line-height: 2rem;
+  --text-headline-md--letter-spacing: -0.1px;
+  --text-headline-md--font-weight: 600;
+
+  --text-headline-sm: 1.25rem;
+  --text-headline-sm--line-height: 1.75rem;
+  --text-headline-sm--letter-spacing: 0px;
+  --text-headline-sm--font-weight: 600;
+
+  --text-title-lg: 1.125rem;
+  --text-title-lg--line-height: 1.625rem;
+  --text-title-lg--letter-spacing: 0px;
+  --text-title-lg--font-weight: 600;
+
+  --text-title-md: 1rem;
+  --text-title-md--line-height: 1.5rem;
+  --text-title-md--letter-spacing: 0px;
+  --text-title-md--font-weight: 600;
+
+  --text-body-lg: 1rem;
+  --text-body-lg--line-height: 1.5625rem;
+  --text-body-lg--letter-spacing: 0px;
+  --text-body-lg--font-weight: 400;
+
+  --text-body-md: 0.875rem;
+  --text-body-md--line-height: 1.3125rem;
+  --text-body-md--letter-spacing: 0px;
+  --text-body-md--font-weight: 400;
+
+  --text-label-lg: 0.875rem;
+  --text-label-lg--line-height: 1.25rem;
+  --text-label-lg--letter-spacing: 0.1px;
+  --text-label-lg--font-weight: 600;
+
+  --text-label-md: 0.75rem;
+  --text-label-md--line-height: 1rem;
+  --text-label-md--letter-spacing: 0.2px;
+  --text-label-md--font-weight: 600;
+
+  --text-label-sm: 0.75rem;
+  --text-label-sm--line-height: 1rem;
+  --text-label-sm--letter-spacing: 0.2px;
+  --text-label-sm--font-weight: 600;
+
+  --text-mono-md: 0.8125rem;
+  --text-mono-md--line-height: 1.125rem;
+  --text-mono-md--letter-spacing: 0px;
+  --text-mono-md--font-weight: 500;
+
+  /* Radii & Motion */
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+
+  --ease-state-change: ease-out;
+}
+
+:root {
+  --motion-instant: 100ms;
+  --motion-fast: 150ms;
+  --motion-normal: 220ms;
+  --motion-medium: 300ms;
+  --motion-page: 350ms;
+  --motion-showcase: 650ms;
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-motion="reduced"] {
+  --motion-instant: 40ms;
+  --motion-fast: 60ms;
+  --motion-normal: 90ms;
+  --motion-medium: 120ms;
+  --motion-page: 140ms;
+  --motion-showcase: 200ms;
+}
+
+[data-motion="minimal"] *,
+[data-motion="minimal"] *::before,
+[data-motion="minimal"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+.duration-state-change {
+  transition-duration: 120ms;
+}
+
+@keyframes fadeSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pageCrossfade {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes modalSpringIn {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes pulseRing {
+  0% {
+    box-shadow: 0 0 0 0 rgba(171, 55, 48, 0.28);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(171, 55, 48, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(171, 55, 48, 0);
+  }
+}
+
+.anim-enter {
+  animation: fadeSlideUp var(--motion-page) var(--ease-spring) both;
+}
+
+.anim-delay-1 {
+  animation-delay: 70ms;
+}
+
+.anim-delay-2 {
+  animation-delay: 140ms;
+}
+
+.anim-delay-3 {
+  animation-delay: 210ms;
+}
+
+.anim-float {
+  animation: floatSlow 4.2s ease-in-out infinite;
+}
+
+.anim-pulse {
+  animation: pulseRing 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.animate-entrance {
+  animation: fadeSlideUp var(--motion-page) var(--ease-spring) both;
+}
+
+.animate-page-transition {
+  animation: pageCrossfade var(--motion-page) var(--ease-spring) both;
+}
+
+.animate-modal-spring {
+  animation: modalSpringIn var(--motion-medium) var(--ease-spring) both;
+}
+
+.card-interactive {
+  transition: transform var(--motion-normal) var(--ease-spring),
+              box-shadow var(--motion-normal) var(--ease-spring),
+              border-color var(--motion-fast) ease;
+}
+
+.card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -8px rgba(63, 73, 165, 0.14);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* KaTeX Math Rendering: Inherits Light & Dark Theme Text Color + Safe Mobile Scroll */
+.katex {
+  color: inherit;
+  font-size: 1.03em;
+}
+
+.katex-display {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.4rem 0.125rem;
+  margin: 0.5rem 0;
+  -webkit-overflow-scrolling: touch;
+}
+
+.katex-display > .katex {
+  display: inline-block;
+  min-width: min-content;
+}
+

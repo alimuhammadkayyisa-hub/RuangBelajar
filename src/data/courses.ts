@@ -35,7 +35,6 @@ function mapCurriculumEntityToCourseItem(entity: CurriculumCourseEntity): Course
     else kategori = 'Wajib Rumpun KA';
   }
 
-  // Known canonical Fasilkom UI course code for Struktur Data & Algoritma when used in session creation
   const canonicalCode =
     entity.course_code ||
     (entity.course_name === 'Struktur Data & Algoritma'
@@ -80,43 +79,53 @@ export interface CampusSpotLocation {
 
 export const FASILKOM_CAMPUS_SPOTS: CampusSpotLocation[] = [
   {
-    id: 'gedbar',
-    nama: 'Gedbar Lt. 2',
-    gedung: 'Gedung Baru Fasilkom UI',
-    deskripsi: 'Area meja kolaborasi dekat jembatan penghubung & ruang kaca.',
-    lat: -6.36462,
-    lng: 106.82868,
-    kapasitasMeja: 6,
+    id: 'gedung-baru-fasilkom',
+    nama: 'Gedung Baru Fasilkom UI',
+    gedung: 'Fasilkom UI Depok',
+    deskripsi: 'Area meja kolaborasi dekat jembatan penghubung & ruang kaca mahasiswa.',
+    lat: -6.370312,
+    lng: 106.827062,
+    kapasitasMeja: 8,
     fasilitas: ['Stopkontak Lengkap', 'AC Dingin', 'Wi-Fi UI-Connect'],
   },
   {
-    id: 'gedbarbar',
-    nama: 'Gedbarbar',
-    gedung: 'Gedung Baru-Baru (Riset & Lab)',
-    deskripsi: 'Co-working pod lantai dasar & ruang diskusi kelompok.',
-    lat: -6.36421,
-    lng: 106.82915,
-    kapasitasMeja: 8,
-    fasilitas: ['Papan Tulis Kaca', 'Monitor Eksternal', 'Tenang'],
-  },
-  {
-    id: 'gedlam',
-    nama: 'Perpus Gedlam',
-    gedung: 'Gedung Lama Fasilkom UI',
-    deskripsi: 'Area baca hening perpustakaan & bilik fokus individu.',
-    lat: -6.36515,
-    lng: 106.82852,
-    kapasitasMeja: 5,
-    fasilitas: ['Zona Hening', 'Koleksi Buku CS', 'Stopkontak Meja'],
-  },
-  {
-    id: 'kantin',
-    nama: 'Kantin Fasilkom',
-    gedung: 'Area Kantin & Gazebo Balgebun',
-    deskripsi: 'Cocok untuk diskusi santai, review TP, dan ngobrol bareng.',
-    lat: -6.36538,
-    lng: 106.82891,
+    id: 'gedung-lama-fasilkom',
+    nama: 'Gedung Lama Fasilkom UI',
+    gedung: 'Fasilkom UI Depok',
+    deskripsi: 'Area diskusi dekat koridor kelas, perpustakaan fakultas, dan meja belajar.',
+    lat: -6.364964,
+    lng: 106.828658,
     kapasitasMeja: 6,
-    fasilitas: ['Boleh Ngobrol Keras', 'Dekat Kopi & Makanan', 'Semi-Outdoor'],
+    fasilitas: ['Zona Fokus', 'Dekat Kelas & Lab', 'Stopkontak Meja'],
+  },
+  {
+    id: 'perpustakaan-ui',
+    nama: 'Perpustakaan UI',
+    gedung: 'Crystal of Knowledge UI Depok',
+    deskripsi: 'Perpustakaan pusat Universitas Indonesia dengan ruang baca luas menghadap danau.',
+    lat: -6.365156,
+    lng: 106.831671,
+    kapasitasMeja: 12,
+    fasilitas: ['Ruang Diskusi', 'Koleksi Lengkap', 'Pemandangan Danau'],
+  },
+  {
+    id: 'kylau-common-space',
+    nama: 'Kylau Common Space',
+    gedung: 'Area Sekitar Kampus UI',
+    deskripsi: 'Co-working & kafe belajar favorit mahasiswa untuk nugas kelompok dan review TP.',
+    lat: -6.369812,
+    lng: 106.833418,
+    kapasitasMeja: 8,
+    fasilitas: ['Boleh Diskusi Aktif', 'Kopi & Makanan', 'Wi-Fi Cepat'],
+  },
+  {
+    id: 'pndar-all-day',
+    nama: 'Pndar All Day',
+    gedung: 'Area Sekitar Kampus UI',
+    deskripsi: 'Spot belajar nyaman sepanjang hari untuk sesi fokus maupun kerja kelompok.',
+    lat: -6.371245,
+    lng: 106.832194,
+    kapasitasMeja: 8,
+    fasilitas: ['Meja Lebar', 'Stopkontak Setiap Meja', 'Suasana Produktif'],
   },
 ];

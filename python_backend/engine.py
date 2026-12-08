@@ -42,32 +42,39 @@ WIB_TZ = timezone(timedelta(hours=7))
 
 FASILKOM_CAMPUS_SPOTS = [
     {
-        "id": "gedbar",
-        "nama": "Gedbar Lt. 2",
-        "gedung": "Gedung Baru Fasilkom UI",
-        "lat": -6.36462,
-        "lng": 106.82868,
+        "id": "gedung-baru-fasilkom",
+        "nama": "Gedung Baru Fasilkom UI",
+        "gedung": "Kampus Fasilkom UI Depok",
+        "lat": -6.370312086661003,
+        "lng": 106.82706152254565,
     },
     {
-        "id": "gedbarbar",
-        "nama": "Gedbarbar",
-        "gedung": "Gedung Baru-Baru (Riset & Lab)",
-        "lat": -6.36421,
-        "lng": 106.82915,
+        "id": "gedung-lama-fasilkom",
+        "nama": "Gedung Lama Fasilkom UI",
+        "gedung": "Kampus Fasilkom UI Depok",
+        "lat": -6.36445435415899,
+        "lng": 106.82873451735023,
     },
     {
-        "id": "gedlam",
-        "nama": "Perpus Gedlam",
-        "gedung": "Gedung Lama Fasilkom UI Lt. 2",
-        "lat": -6.36495,
-        "lng": 106.82825,
+        "id": "perpustakaan-ui",
+        "nama": "Perpustakaan UI",
+        "gedung": "The Crystal of Knowledge UI",
+        "lat": -6.365012620895642,
+        "lng": 106.82934887966377,
     },
     {
-        "id": "kantin",
-        "nama": "Kantin Fasilkom",
-        "gedung": "Area Balgebun & Kantin",
-        "lat": -6.36518,
-        "lng": 106.82849,
+        "id": "kylau-common-space",
+        "nama": "Kylau Common Space",
+        "gedung": "Area Sekitar Kampus UI",
+        "lat": -6.368425867319048,
+        "lng": 106.81856399481192,
+    },
+    {
+        "id": "pndar-all-day",
+        "nama": "Pndar All Day",
+        "gedung": "Area Sekitar Kampus UI",
+        "lat": -6.367541253906704,
+        "lng": 106.81891452549657,
     },
 ]
 
@@ -134,7 +141,7 @@ def sanitize_online_meeting_url(raw_url: str) -> str:
 
 def calculate_campus_spot_status(sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """
-    Menghitung tingkat kepadatan real-time di 4 titik belajar kampus Fasilkom UI Depok
+    Menghitung tingkat kepadatan real-time di 5 titik belajar kampus UI Depok & sekitarnya
     berdasarkan jumlah sesi tatap muka (offline) yang sedang aktif.
     """
     active_offline = [
@@ -148,19 +155,21 @@ def calculate_campus_spot_status(sessions: list[dict[str, Any]]) -> list[dict[st
         matching = []
         for s in active_offline:
             loc = str(s.get("lokasi", "")).lower()
-            if spot_id == "gedbarbar" and ("gedbarbar" in loc or "gedung baru-baru" in loc):
+            if spot_id == "gedung-baru-fasilkom" and ("gedung baru fasilkom" in loc or "gedung baru" in loc):
                 matching.append(s)
-            elif spot_id == "gedbar" and (("gedbar" in loc and "gedbarbar" not in loc) or "gedung baru" in loc):
+            elif spot_id == "gedung-lama-fasilkom" and ("gedung lama fasilkom" in loc or "gedung lama" in loc):
                 matching.append(s)
-            elif spot_id == "gedlam" and ("gedlam" in loc or "perpus" in loc or "gedung lama" in loc):
+            elif spot_id == "perpustakaan-ui" and ("perpustakaan ui" in loc or "perpus ui" in loc or "perpustakaan" in loc):
                 matching.append(s)
-            elif spot_id == "kantin" and ("kantin" in loc or "balgebun" in loc):
+            elif spot_id == "kylau-common-space" and "kylau" in loc:
+                matching.append(s)
+            elif spot_id == "pndar-all-day" and "pndar" in loc:
                 matching.append(s)
 
         active_session_count = len(matching)
         active_student_count = sum(int(s.get("pesertaCount", 1)) for s in matching)
 
-        if spot_id == "gedlam" and active_session_count <= 2:
+        if spot_id == "perpustakaan-ui" and active_session_count <= 2:
             status_label = "Tenang"
             badge_type = "primary"
         elif active_session_count >= 3 or active_student_count >= 10:
@@ -693,7 +702,7 @@ def create_session_in_sqlite(
         return 400, {"error": "Kapasitas sesi harus antara 2 sampai 20 orang."}
 
     session_id = str(payload.get("id") or f"sesi-{int(time.time() * 1000)}")
-    host_id = str(payload.get("hostId") or "user-nina").strip()[:128]
+    host_id = str(payload.get("hostId") or "anonymous-host").strip()[:128]
     host_nama = str(payload.get("hostNama") or "Mahasiswa Fasilkom UI").strip()[:100]
     course_kode = str(payload.get("courseKode") or "CSGE602040").strip()[:32]
     course_nama = str(payload.get("courseNama") or "Struktur Data & Algoritma").strip()[:150]
@@ -703,8 +712,8 @@ def create_session_in_sqlite(
     jam_mulai = str(payload.get("jamMulai") or "14:00").strip()[:10]
     deskripsi = str(payload.get("deskripsi") or "Belajar bersama dan diskusi soal.").strip()[:500]
     vibes = payload.get("vibes") if payload.get("vibes") in ("lagu", "mute", "diskusi") else "diskusi"
-    raw_lokasi = str(payload.get("lokasi") or "Gedbar Lt. 2").strip()[:200]
-    safe_lokasi = sanitize_online_meeting_url(raw_lokasi) if mode == "online" else (raw_lokasi or "Gedbar Lt. 2")
+    raw_lokasi = str(payload.get("lokasi") or "Gedung Baru Fasilkom UI").strip()[:200]
+    safe_lokasi = sanitize_online_meeting_url(raw_lokasi) if mode == "online" else (raw_lokasi or "Gedung Baru Fasilkom UI")
     lokasi_lat = payload.get("lokasiLat") if isinstance(payload.get("lokasiLat"), (int, float)) else None
     lokasi_lng = payload.get("lokasiLng") if isinstance(payload.get("lokasiLng"), (int, float)) else None
     lokasi_maps_url = str(payload.get("lokasiMapsUrl")) if isinstance(payload.get("lokasiMapsUrl"), str) else None
